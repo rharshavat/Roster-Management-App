@@ -587,3 +587,9 @@ tbody tr:last-child > * { border-bottom: 0; }
 .pick-prospect { margin: 4px 0 0; font-size: 12px; }
 .prospect-picker .fa-browser-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .prospect-picker .check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; white-space: nowrap; }
+.draft-import textarea { width: 100%; font: inherit; margin: 6px 0; }
+.draft-import summary { cursor: pointer; margin: 4px 0; }
+.import-upload { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.import-table { width: 100%; border-collapse: collapse; }
+.import-table th, .import-table td { text-align: left; padding: 5px 6px 5px 0; border-top: 1px solid var(--border); vertical-align: top; }
+.draft-import .check { display: inline-flex; gap: 6px; align-items: center; }

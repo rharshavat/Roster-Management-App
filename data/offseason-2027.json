@@ -744,7 +744,9 @@
       "round": 3
     },
     {
-      "round": 4
+      "round": 4,
+      "traded": true,
+      "note": "4th-round pick traded away (per the user, 12/13/26)"
     },
     {
       "round": 5

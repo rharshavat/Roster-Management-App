@@ -4,6 +4,7 @@ import OffseasonDepth from './OffseasonDepth.jsx';
 import FreeAgentBrowser from './FreeAgentBrowser.jsx';
 import OffseasonGrade from './OffseasonGrade.jsx';
 import ProspectPicker from './ProspectPicker.jsx';
+import DraftImport from './DraftImport.jsx';
 import * as api from '../api.js';
 import { POST_JUNE1_LIMIT, TOP_N, contractCapHit, evaluate, minimumSalary, newScenario, rookieCost, scenarioPicks, usd } from '../offseason.js';
 
@@ -444,6 +445,7 @@ const DRAFT_POSITIONS = ['', 'QB', 'RB', 'WR', 'TE', 'OT', 'OG', 'C', 'DE', 'DT'
 // position and name so the pick fills a spot on the 2027 depth chart.
 function DraftPicks({ ev, draft, prospects, base, scenario, updateScenario }) {
   const [choosing, setChoosing] = useState(null); // pick id whose prospect list is open
+  const [importing, setImporting] = useState(false);
   if (!draft?.rookieScale?.length) return <p className="hint">No draft data yet.</p>;
   // A pick's prospect: the one chosen from the list, or one whose name matches what was typed.
   const prospectById = new Map((prospects?.players ?? []).map((x) => [x.id, x]));
@@ -502,9 +504,14 @@ function DraftPicks({ ev, draft, prospects, base, scenario, updateScenario }) {
         ))}
       </div>
       <div className="scenario-actions">
+        <button onClick={() => setImporting(!importing)}>Import picks from a mock draft</button>
         <button onClick={addPick}>+ Add an acquired pick</button>
         {scenario.picks && <button onClick={() => updateScenario((s) => { const { picks, ...rest } = s; return rest; })}>Reset picks</button>}
       </div>
+      {importing && (
+        <DraftImport prospects={prospects} currentPicks={scenarioPicks(scenario, draft, base)} onClose={() => setImporting(false)}
+          onApply={(picks) => { updateScenario((s) => ({ ...s, picks })); setImporting(false); }} />
+      )}
     </>
   );
 }
