@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Grade from './Grade.jsx';
 import OffseasonDepth from './OffseasonDepth.jsx';
+import FreeAgentBrowser from './FreeAgentBrowser.jsx';
 import * as api from '../api.js';
 import { POST_JUNE1_LIMIT, TOP_N, contractCapHit, evaluate, minimumSalary, newScenario, usd } from '../offseason.js';
 
@@ -114,7 +115,7 @@ export default function Offseason({ roster, grades, onSelect }) {
 
       <section className="unit">
         <h2>New signings <small>{ev.signed.length}</small></h2>
-        <NewSignings ev={ev} roster={roster} updateScenario={updateScenario} />
+        <NewSignings ev={ev} roster={roster} updateScenario={updateScenario} freeAgents={data.market?.freeAgents ?? []} />
       </section>
 
       <p className="hint">
@@ -333,19 +334,44 @@ function ContractEditor({ value, onChange, estimate }) {
   );
   return (
     <div className="contract-editor">
-      <label>Years<input inputMode="numeric" value={value.years ?? ''} onChange={(e) => onChange({ years: e.target.value === '' ? '' : Math.max(1, Math.min(7, Math.round(Number(e.target.value) || 1))) })} /></label>
+      <label>Years<input inputMode="numeric" value={value.years ?? ''} onChange={(e) => {
+        if (e.target.value === '') return onChange({ years: '' });
+        // Keep the per-year amount when the length changes.
+        const years = Math.max(1, Math.min(7, Math.round(Number(e.target.value) || 1)));
+        const perYear = (Number(value.total) || 0) / Math.max(1, Number(value.years) || 1);
+        onChange({ years, total: Math.round(perYear * years) });
+      }} /></label>
+      <label>Per year ($M)<input inputMode="decimal" value={toM(Math.round((Number(value.total) || 0) / Math.max(1, Number(value.years) || 1)))} onChange={(e) => onChange({ total: fromM(e.target.value) === '' ? '' : fromM(e.target.value) * Math.max(1, Number(value.years) || 1) })} /></label>
       {f('total', 'Total ($M)')}
       {f('bonus', 'Signing bonus ($M)')}
       {f('guaranteed', 'Guaranteed ($M)')}
-      <span className="editor-result">2027 cap hit <b>{usd(cap)}</b> · {usd((Number(value.total) || 0) / Math.max(1, Number(value.years) || 1))}/yr</span>
+      <label>2027 cap hit override ($M)<input inputMode="decimal" placeholder="auto" value={toM(value.capHit)} onChange={(e) => onChange({ capHit: fromM(e.target.value) === '' ? null : fromM(e.target.value) })} /></label>
+      <span className="editor-result">2027 cap hit <b>{usd(cap)}</b>{value.capHit != null && value.capHit !== '' ? ' (override)' : ' (bonus prorated, salary even)'}</span>
       {estimate && <button className="link" onClick={() => onChange({ years: estimate.years, total: estimate.total, guaranteed: estimate.guaranteed, bonus: 0 })}>Use estimate</button>}
     </div>
   );
 }
 
-function NewSignings({ ev, roster, updateScenario }) {
+function NewSignings({ ev, roster, updateScenario, freeAgents }) {
   const targets = roster.players.filter((p) => p.status === 'free_agent');
   const [adding, setAdding] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
+  const [editing, setEditing] = useState(null); // signing id whose terms are open
+  const signedIds = new Set(ev.signed.map((s) => s.playerId ?? s.id));
+  const signFromBrowser = (f) => {
+    const e = f.estimate;
+    const id = `sign-${Date.now().toString(36)}`;
+    updateScenario((s) => ({
+      ...s,
+      signings: [...s.signings, {
+        id, playerId: f.id, name: f.name, position: f.position, team: f.team,
+        grade: f.grade, snaps: f.snaps2026 || f.snaps2025,
+        years: e?.years ?? 1, total: e?.total ?? 1_500_000, bonus: 0, guaranteed: e?.guaranteed ?? 0,
+      }],
+    }));
+    setEditing(id);
+  };
+  const updateSigning = (sid, v) => updateScenario((s) => ({ ...s, signings: s.signings.map((x) => (x.id === sid ? { ...x, ...v } : x)) }));
   const [form, setForm] = useState({ who: '', name: '', position: '', years: 1, total: 1_500_000, bonus: 0, guaranteed: 0 });
   const target = targets.find((t) => t.id === form.who);
   const save = () => {
@@ -365,7 +391,14 @@ function NewSignings({ ev, roster, updateScenario }) {
     <>
       {ev.signed.length > 0 && (
         <ul className="moves-list">
-          {ev.signed.map((s) => <li key={s.id}><span>{s.name}{s.position ? ` (${s.position})` : ''} · {s.years} yr, {usd(s.total)}</span><span className="cost">2027 cap {usd(s.newCap)}</span></li>)}
+          {ev.signed.map((s) => (
+            <li key={s.id} className="signing-item">
+              <span>{s.name}{s.position ? ` (${s.position}${s.team ? `, ${s.team}` : ''})` : ''} · {s.years} yr, {usd(s.total)}</span>
+              <span className="cost">2027 cap {usd(s.newCap)}</span>
+              <button className="link" onClick={() => setEditing(editing === s.id ? null : s.id)}>{editing === s.id ? 'Done' : 'Edit terms'}</button>
+              {editing === s.id && <ContractEditor value={s} onChange={(v) => updateSigning(s.id, v)} />}
+            </li>
+          ))}
         </ul>
       )}
       {adding ? (
@@ -385,8 +418,12 @@ function NewSignings({ ev, roster, updateScenario }) {
           </div>
         </div>
       ) : (
-        <button onClick={() => setAdding(true)}>+ Add a free-agent signing</button>
+        <div className="scenario-actions">
+          <button className="primary" onClick={() => setBrowsing((b) => !b)} aria-pressed={browsing}>{browsing ? 'Hide free-agent list' : 'Browse 2027 free agents'}</button>
+          <button onClick={() => setAdding(true)}>+ Add someone else</button>
+        </div>
       )}
+      {browsing && !adding && <FreeAgentBrowser freeAgents={freeAgents} signedIds={signedIds} onSign={signFromBrowser} />}
     </>
   );
 }

@@ -22,6 +22,12 @@ export default function OffseasonDepth({ roster, scenario, ev, grades, onSelect,
     byId[id] = { ...(byId[id] ?? { id, name: s.name, position: s.position, jersey: '', external: true }), tag: 'new', badge: 'New signing', badgeKind: 'new' };
   }
   const positionOf = (id) => byId[id]?.position ?? '';
+  // Outside signings carry their PFF grade from the free-agent list.
+  const chartGrades = { ...grades };
+  for (const s of ev.signed) {
+    const id = s.playerId ?? s.id;
+    if (!grades[id] && s.grade != null) chartGrades[id] = { grade: s.grade, snaps: s.snaps ?? null, mode: 'season', label: 'PFF grade, 2025–26' };
+  }
 
   const depth = scenarioDepth(roster.depthChart, scenario, ev);
   const done = completeness(depth, ev, positionOf);
@@ -104,13 +110,13 @@ export default function OffseasonDepth({ roster, scenario, ev, grades, onSelect,
       </div>
 
       <DepthTables
-        depthChart={depth} schemes={roster.schemes} byId={byId} grades={grades}
+        depthChart={depth} schemes={roster.schemes} byId={byId} grades={chartGrades}
         editing={editing} onSelect={onSelect} onSlot={setSlot} renderAdd={renderAdd}
       />
 
       <section className="unit">
         <h2>On the 2027 roster, not on the depth chart <small>{unplaced.length}</small></h2>
-        <GroupedList players={unplaced} grades={grades} onSelect={onSelect} />
+        <GroupedList players={unplaced} grades={chartGrades} onSelect={onSelect} />
         <p className="hint">Starts from today’s depth chart. Cut players and pending free agents come off it; re-sign or tender a free agent to bring him back, and place new signings with “Edit depth chart”.</p>
       </section>
     </div>

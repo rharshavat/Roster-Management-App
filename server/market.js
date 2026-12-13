@@ -61,6 +61,79 @@ function distance(a, b) {
   return g + s + age;
 }
 
+// Closest comparables at the same PFF position and the contract they imply.
+function estimateFromPool(pool, me, pos, selfName, accrued) {
+  const comps = pool
+    .filter((c) => c.position === pos && normalizeName(c.name) !== selfName) // never his own past deals
+    .map((c) => ({ ...c, d: distance(me, c) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, MAX_COMPS)
+    .filter((c) => c.d < 3);
+  const estimate = comps.length >= 3 ? (() => {
+    const market = Math.round((median(comps.map((c) => c.apyPct)) * LEAGUE_CAP_2027) / 5000) * 5000;
+    const floor = MIN_2027(accrued ?? 4);
+    const apy = Math.max(market, floor);
+    const years = Math.max(1, Math.round(median(comps.map((c) => c.years))));
+    const gtdShare = median(comps.map((c) => (c.value ? c.guaranteed / c.value : 0))) ?? 0;
+    const total = apy * years;
+    return { apy, years, total, guaranteed: Math.round((total * gtdShare) / 5000) * 5000, apyPct: median(comps.map((c) => c.apyPct)), atMinimum: market <= floor };
+  })() : null;
+  return { comps: comps.map(({ d, ...c }) => ({ ...c, similarity: Math.round(d * 100) / 100 })), estimate };
+}
+
+// League-wide players whose contracts end after 2026 (everyone except the
+// Bears, whose free agents are handled above), graded on 2025–26 and
+// estimated the same way. Keeps the top players at each position.
+const KEY_POSITIONS = ['QB', 'HB', 'WR', 'TE', 'T', 'G', 'C', 'ED', 'DI', 'LB', 'CB', 'S'];
+const PER_POSITION = 30;
+
+function leagueFreeAgents(table, pool, g2026, g2025) {
+  const col = (n) => table.getChild(n);
+  const seen = new Set();
+  const out = [];
+  for (let i = 0; i < table.numRows; i++) {
+    if (!col('is_active').get(i)) continue;
+    const team = col('team').get(i) ?? '';
+    if (/Bears/.test(team)) continue;
+    const sh = col('season_history').get(i);
+    const years = (sh ? sh.toArray().map((x) => x.toJSON()) : []).filter((r) => r.year !== 'Total');
+    if (!years.some((r) => r.year === '2026')) continue;
+    if (years.some((r) => Number(r.year) >= 2027 && (r.base_salary ?? 0) > 0)) continue; // still under contract
+    const name = col('player').get(i);
+    const key = normalizeName(name ?? '');
+    if (seen.has(key)) continue;
+    let a = null, b = null;
+    for (const pos of KEY_POSITIONS) {
+      a ??= g2026.get(`${key}|${pos}`);
+      b ??= g2025.get(`${key}|${pos}`);
+    }
+    const rows = [a, b].filter((x) => x && x.snaps > 0);
+    if (!rows.length) continue;
+    const s26 = a?.snaps ?? 0, s25 = b?.snaps ?? 0;
+    if (s26 < 200 && s25 < 400) continue; // not a regular contributor
+    seen.add(key);
+    const grade = rows.reduce((t, x) => t + x.grade * x.snaps, 0) / rows.reduce((t, x) => t + x.snaps, 0);
+    const snaps = rows.reduce((t, x) => t + x.snaps, 0) / rows.length;
+    const draftYear = Number(col('draft_year').get(i)) || null;
+    const age = draftYear ? 22 + (2027 - draftYear) : null;
+    const accrued = years.filter((r) => Number(r.year) <= 2026).length;
+    const type = accrued >= 4 ? 'UFA' : accrued === 3 ? 'RFA' : 'ERFA';
+    const position = (a ?? b).position;
+    const { comps, estimate } = estimateFromPool(pool, { grade, snaps, age }, position, key, accrued);
+    out.push({
+      id: `fa-${key.replace(/ /g, '-')}`, name, team: (a ?? b).team ?? team, position, age, accrued, type,
+      grade: Math.round(grade * 10) / 10, snaps2026: s26, snaps2025: s25,
+      lastApy: (Number(col('apy').get(i)) || 0) * 1e6, estimate,
+      comps: comps.slice(0, 5).map(({ name: n, team: t, year, apy, years: y, grade: g, snaps: sn }) => ({ name: n, team: t, year, apy, years: y, grade: g, snaps: sn })),
+    });
+  }
+  const kept = [];
+  for (const pos of KEY_POSITIONS) {
+    kept.push(...out.filter((x) => x.position === pos).sort((x, y) => y.grade - x.grade).slice(0, PER_POSITION));
+  }
+  return kept;
+}
+
 export async function syncMarket(roster, offseason, { log = console.log } = {}) {
   await mkdir(CACHE_DIR, { recursive: true });
   const table = await contractsTable({ log, refresh: false });
@@ -137,31 +210,18 @@ export async function syncMarket(roster, offseason, { log = console.log } = {}) 
     const grade = recent.length ? recent.reduce((t, s) => t + s.grade * s.snaps, 0) / recent.reduce((t, s) => t + s.snaps, 0) : null;
     const pos = PFF_POS[directory[fa.id]?.position] ?? PFF_POS[p.position];
     if (grade == null || !pos) { out[fa.id] = { basis: null, comps: [], estimate: null, note: 'No recent NFL grade to compare.' }; continue; }
-    const me = { grade, snaps, age: fa.age };
-    const self = normalizeName(p.name);
-    const comps = pool
-      .filter((c) => c.position === pos && normalizeName(c.name) !== self) // never his own past deals
-      .map((c) => ({ ...c, d: distance(me, c) }))
-      .sort((a, b) => a.d - b.d)
-      .slice(0, MAX_COMPS)
-      .filter((c) => c.d < 3);
-    const estimate = comps.length >= 3 ? (() => {
-      const market = Math.round((median(comps.map((c) => c.apyPct)) * LEAGUE_CAP_2027) / 5000) * 5000;
-      const floor = MIN_2027(fa.accrued);
-      const apy = Math.max(market, floor);
-      const years = Math.max(1, Math.round(median(comps.map((c) => c.years))));
-      const gtdShare = median(comps.map((c) => (c.value ? c.guaranteed / c.value : 0))) ?? 0;
-      const total = apy * years;
-      return { apy, years, total, guaranteed: Math.round((total * gtdShare) / 5000) * 5000, apyPct: median(comps.map((c) => c.apyPct)), atMinimum: market <= floor };
-    })() : null;
+    const { comps, estimate } = estimateFromPool(pool, { grade, snaps, age: fa.age }, pos, normalizeName(p.name), fa.accrued);
     out[fa.id] = {
       basis: { grade: Math.round(grade * 10) / 10, snaps: Math.round(snaps), age: fa.age, position: pos, seasons: [...new Set(recent.map((s) => s.season))] },
       estimate,
-      comps: comps.map(({ d, ...c }) => ({ ...c, similarity: Math.round(d * 100) / 100 })),
+      comps,
       note: estimate ? null : 'Too few close comparables for an estimate.',
     };
   }
-  const doc = { builtAt: new Date().toISOString(), leagueCap2027: LEAGUE_CAP_2027, poolSize: pool.length, players: out };
+  const g2026 = new Map((await seasonGrades(2026, log)).map((g) => [`${normalizeName(g.name)}|${g.position}`, g]));
+  const freeAgents = leagueFreeAgents(table, pool, g2026, grades[2025]);
+  log(`League free agents: ${freeAgents.length} kept (top ${PER_POSITION} per position), ${freeAgents.filter((x) => x.estimate).length} with estimates.`);
+  const doc = { builtAt: new Date().toISOString(), leagueCap2027: LEAGUE_CAP_2027, poolSize: pool.length, players: out, freeAgents };
   await writeFile(OUT, JSON.stringify(doc));
   log(`Market estimates for ${Object.values(out).filter((x) => x.estimate).length}/${Object.keys(out).length} pending free agents.`);
   return doc;

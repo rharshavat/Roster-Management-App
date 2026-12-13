@@ -493,3 +493,18 @@ tbody tr:last-child > * { border-bottom: 0; }
 .od-title { font-size: 18px; margin: 0 0 8px; color: var(--ink); text-transform: uppercase; letter-spacing: 0.03em; }
 .depth-table tr.hole > th { box-shadow: inset 3px 0 0 var(--err-fg); color: var(--err-fg); }
 .chip-main:disabled { opacity: 1; cursor: default; }
+
+/* League free-agent browser */
+.fa-browser { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.fa-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.fa-filters button { padding: 4px 10px; font-size: 13px; border-radius: 14px; }
+.fa-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fa-controls input[type='search'] { flex: 1; min-width: 0; max-width: 260px; }
+.fa-list { display: flex; flex-direction: column; gap: 8px; }
+.fa-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.fa-card.signed { border-color: var(--ok-fg); }
+.fa-card-head { display: flex; align-items: flex-start; gap: 8px; }
+.fa-card-who { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.fa-card-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.signing-item { flex-wrap: wrap; }
+.signing-item .contract-editor { flex-basis: 100%; }
