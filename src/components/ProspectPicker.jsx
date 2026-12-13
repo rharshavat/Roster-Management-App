@@ -5,7 +5,7 @@ const POS_GROUPS = ['All', 'QB', 'RB', 'WR', 'TE', 'OT', 'OG', 'C', 'DE', 'DT', 
 const PAGE = 60;
 
 // Pick a 2027 draft prospect for one of the Bears' picks.
-export default function ProspectPicker({ prospects, pick, takenIds, onChoose, onClose }) {
+export default function ProspectPicker({ prospects, pick, takenIds, onChoose, onClose, onOpen }) {
   const hasBoard = !!prospects?.board;
   const [pos, setPos] = useState(pick.position && POS_GROUPS.includes(pick.position) ? pick.position : 'All');
   const [q, setQ] = useState('');
@@ -66,7 +66,7 @@ export default function ProspectPicker({ prospects, pick, takenIds, onChoose, on
             <li key={p.id} className={taken ? 'taken' : ''}>
               <span className="prospect-rank">{hasBoard ? (p.boardRank ? `#${p.boardRank}` : '—') : ''}</span>
               <span className="prospect-main">
-                <span className="strong">{p.name}</span>
+                <button className="link name-link strong" onClick={() => onOpen?.(p.id)}>{p.name}</button>
                 <span className="hint">{p.position} · {p.school}{p.finalYear ? ' · final year' : ''}</span>
                 {likelyGone && <span className="prospect-flag">Likely gone by #{pick.overall}</span>}
               </span>

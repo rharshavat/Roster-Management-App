@@ -5,6 +5,7 @@ import FreeAgentBrowser from './FreeAgentBrowser.jsx';
 import OffseasonGrade from './OffseasonGrade.jsx';
 import ProspectPicker from './ProspectPicker.jsx';
 import DraftImport from './DraftImport.jsx';
+import ExternalPlayerPanel from './ExternalPlayerPanel.jsx';
 import * as api from '../api.js';
 import { POST_JUNE1_LIMIT, TOP_N, contractCapHit, evaluate, minimumSalary, newScenario, rookieCost, scenarioPicks, usd } from '../offseason.js';
 
@@ -24,6 +25,7 @@ export default function Offseason({ roster, grades, careers, pffPlayers, onSelec
   const latest = useRef(null);
   const inFlight = useRef(false);
   const [storage, setStorage] = useState('loading');
+  const [external, setExternal] = useState(null); // id of a non-roster player whose page is open
   latest.current = doc;
 
   useEffect(() => {
@@ -83,6 +85,20 @@ export default function Offseason({ roster, grades, careers, pffPlayers, onSelec
   const ev = evaluate(data.base, scenario, extraPending, data.market?.draft);
   const market = data.market?.players ?? {};
 
+  // Roster players open the regular player page; rookies and outside free agents open their own.
+  const rosterIds = new Set(roster.players.map((p) => p.id));
+  const openAny = (id) => {
+    if (rosterIds.has(id)) { onSelect(id); return; }
+    const pick = ev.picks.find((p) => p.id === id);
+    if (pick) {
+      const list = data.market?.prospects?.players ?? [];
+      const x = list.find((q) => q.id === pick.prospectId) ?? (pick.name ? list.find((q) => q.boardRank && q.name.toLowerCase() === pick.name.trim().toLowerCase()) : null);
+      setExternal(x?.id ?? id);
+      return;
+    }
+    setExternal(id);
+  };
+
   const updateScenario = (fn) => setDoc((d) => ({
     ...d,
     scenarios: d.scenarios.map((s) => (s.id === scenario.id ? { ...fn(s), updatedAt: new Date().toISOString() } : s)),
@@ -104,7 +120,7 @@ export default function Offseason({ roster, grades, careers, pffPlayers, onSelec
       <CapSummary ev={ev} start={evaluate(data.base, { moves: {}, signings: [] }, extraPending, data.market?.draft)} />
       <MovesList ev={ev} byId={byId} onUndo={(id) => setMove(id, null)} onRemoveSigning={(sid) => updateScenario((s) => ({ ...s, signings: s.signings.filter((x) => x.id !== sid) }))} />
 
-      <OffseasonDepth roster={roster} scenario={scenario} ev={ev} grades={grades} onSelect={onSelect} updateScenario={updateScenario} />
+      <OffseasonDepth roster={roster} scenario={scenario} ev={ev} grades={grades} onSelect={openAny} updateScenario={updateScenario} />
 
       <section className="unit">
         <h2>Under contract for 2027 <small>{data.base.underContract.length} players</small></h2>
@@ -120,13 +136,15 @@ export default function Offseason({ roster, grades, careers, pffPlayers, onSelec
 
       <section className="unit">
         <h2>2027 draft <small>{ev.picks.filter((p) => !p.traded).length} picks</small></h2>
-        <DraftPicks ev={ev} draft={data.market?.draft} prospects={data.market?.prospects} base={data.base} scenario={scenario} updateScenario={updateScenario} />
+        <DraftPicks ev={ev} draft={data.market?.draft} prospects={data.market?.prospects} base={data.base} scenario={scenario} updateScenario={updateScenario} onOpen={openAny} />
       </section>
 
       <section className="unit">
         <h2>New signings <small>{ev.signed.length}</small></h2>
-        <NewSignings ev={ev} roster={roster} updateScenario={updateScenario} freeAgents={data.market?.freeAgents ?? []} />
+        <NewSignings ev={ev} roster={roster} updateScenario={updateScenario} freeAgents={data.market?.freeAgents ?? []} onOpen={openAny} />
       </section>
+
+      {external && <ExternalPlayerPanel id={external} market={data.market} ev={ev} draft={data.market?.draft} onClose={() => setExternal(null)} backLabel="2027 offseason" />}
 
       <p className="hint">
         Baseline: {data.base.source} Team cap {usd(data.base.teamCap, { exact: true })}; OverTheCap’s starting cap space {usd(data.base.baseline.capSpace, { exact: true })}.
@@ -363,7 +381,7 @@ function ContractEditor({ value, onChange, estimate }) {
   );
 }
 
-function NewSignings({ ev, roster, updateScenario, freeAgents }) {
+function NewSignings({ ev, roster, updateScenario, freeAgents, onOpen }) {
   const targets = roster.players.filter((p) => p.status === 'free_agent');
   const [adding, setAdding] = useState(false);
   const [browsing, setBrowsing] = useState(false);
@@ -404,7 +422,7 @@ function NewSignings({ ev, roster, updateScenario, freeAgents }) {
         <ul className="moves-list">
           {ev.signed.map((s) => (
             <li key={s.id} className="signing-item">
-              <span>{s.name}{s.position ? ` (${s.position}${s.team ? `, ${s.team}` : ''})` : ''} · {s.years} yr, {usd(s.total)}</span>
+              <span><button className="link name-link" onClick={() => onOpen(s.playerId ?? s.id)}>{s.name}</button>{s.position ? ` (${s.position}${s.team ? `, ${s.team}` : ''})` : ''} · {s.years} yr, {usd(s.total)}</span>
               <span className="cost">2027 cap {usd(s.newCap)}</span>
               <button className="link" onClick={() => setEditing(editing === s.id ? null : s.id)}>{editing === s.id ? 'Done' : 'Edit terms'}</button>
               {editing === s.id && <ContractEditor value={s} onChange={(v) => updateSigning(s.id, v)} />}
@@ -434,7 +452,7 @@ function NewSignings({ ev, roster, updateScenario, freeAgents }) {
           <button onClick={() => setAdding(true)}>+ Add someone else</button>
         </div>
       )}
-      {browsing && !adding && <FreeAgentBrowser freeAgents={freeAgents} signedIds={signedIds} onSign={signFromBrowser} />}
+      {browsing && !adding && <FreeAgentBrowser freeAgents={freeAgents} signedIds={signedIds} onSign={signFromBrowser} onOpen={onOpen} />}
     </>
   );
 }
@@ -443,7 +461,7 @@ const DRAFT_POSITIONS = ['', 'QB', 'RB', 'WR', 'TE', 'OT', 'OG', 'C', 'DE', 'DT'
 
 // The Bears' 2027 picks: projected slot, rookie cost, and an optional
 // position and name so the pick fills a spot on the 2027 depth chart.
-function DraftPicks({ ev, draft, prospects, base, scenario, updateScenario }) {
+function DraftPicks({ ev, draft, prospects, base, scenario, updateScenario, onOpen }) {
   const [choosing, setChoosing] = useState(null); // pick id whose prospect list is open
   const [importing, setImporting] = useState(false);
   if (!draft?.rookieScale?.length) return <p className="hint">No draft data yet.</p>;
@@ -490,10 +508,10 @@ function DraftPicks({ ev, draft, prospects, base, scenario, updateScenario }) {
             )}
             {!p.traded && linked(p) && (() => {
               const x = linked(p);
-              return <p className="hint pick-prospect">{x.boardRank ? <b>Big board #{x.boardRank}</b> : null}{x.boardRank ? ' · ' : ''}{x.position} · {x.school}{x.grade != null ? ` · PFF college grade ${x.grade} on ${x.snaps} snaps` : ''}</p>;
+              return <p className="hint pick-prospect"><button className="link name-link" onClick={() => onOpen(x.id)}>Player page</button> · {x.boardRank ? <b>Big board #{x.boardRank}</b> : null}{x.boardRank ? ' · ' : ''}{x.position} · {x.school}{x.grade != null ? ` · PFF college grade ${x.grade} on ${x.snaps} snaps` : ''}</p>;
             })()}
             {choosing === p.id && (
-              <ProspectPicker prospects={prospects} pick={p} takenIds={takenIds} onClose={() => setChoosing(null)}
+              <ProspectPicker prospects={prospects} pick={p} takenIds={takenIds} onOpen={onOpen} onClose={() => setChoosing(null)}
                 onChoose={(x) => { setPick(p.id, { name: x.name, position: x.position, prospectId: x.id, school: x.school, prospectGrade: x.grade, prospectSnaps: x.snaps, boardRank: x.boardRank }); setChoosing(null); }} />
             )}
             <div className="pick-actions">

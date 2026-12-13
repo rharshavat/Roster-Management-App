@@ -121,7 +121,7 @@ function leagueFreeAgents(table, pool, g2026, g2025) {
     const position = (a ?? b).position;
     const { comps, estimate } = estimateFromPool(pool, { grade, snaps, age }, position, key, accrued);
     out.push({
-      id: `fa-${key.replace(/ /g, '-')}`, name, team: (a ?? b).team ?? team, position, age, accrued, type,
+      id: `fa-${key.replace(/ /g, '-')}`, pffId: (a ?? b).pffId ?? null, name, team: (a ?? b).team ?? team, position, age, accrued, type,
       grade: Math.round(grade * 10) / 10, snaps2026: s26, snaps2025: s25,
       lastApy: (Number(col('apy').get(i)) || 0) * 1e6, estimate,
       comps: comps.slice(0, 5).map(({ name: n, team: t, year, apy, years: y, grade: g, snaps: sn }) => ({ name: n, team: t, year, apy, years: y, grade: g, snaps: sn })),
@@ -281,5 +281,6 @@ export async function loadMarket() {
   let market = null;
   try { market = JSON.parse(await readFile(OUT, 'utf8')); } catch { return null; }
   const { loadProspects } = await import('./prospects.js');
-  return { ...market, prospects: await loadProspects() };
+  const { loadExternalCareers } = await import('./external.js');
+  return { ...market, prospects: await loadProspects(), externalCareers: await loadExternalCareers() };
 }

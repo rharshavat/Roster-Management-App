@@ -593,3 +593,6 @@ tbody tr:last-child > * { border-bottom: 0; }
 .import-table { width: 100%; border-collapse: collapse; }
 .import-table th, .import-table td { text-align: left; padding: 5px 6px 5px 0; border-top: 1px solid var(--border); vertical-align: top; }
 .draft-import .check { display: inline-flex; gap: 6px; align-items: center; }
+.name-link { padding: 0; font: inherit; text-align: left; }
+.mode-cards.static .mode-card { cursor: default; }
+.comps { margin: 6px 0; padding-left: 18px; font-size: 13px; }

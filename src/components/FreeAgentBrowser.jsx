@@ -11,7 +11,7 @@ const POS_LABEL = Object.fromEntries(FILTERS);
 
 // Expected 2027 free agents around the league (contracts ending after 2026),
 // with PFF grades and estimated contracts. "Sign" adds them to the scenario.
-export default function FreeAgentBrowser({ freeAgents, signedIds, onSign }) {
+export default function FreeAgentBrowser({ freeAgents, signedIds, onSign, onOpen }) {
   const [pos, setPos] = useState('all');
   const [ufaOnly, setUfaOnly] = useState(true);
   const [sort, setSort] = useState('grade');
@@ -49,7 +49,7 @@ export default function FreeAgentBrowser({ freeAgents, signedIds, onSign }) {
             <div key={f.id} className={`fa-card ${signed ? 'signed' : ''}`}>
               <div className="fa-card-head">
                 <div className="fa-card-who">
-                  <span className="strong">{f.name}</span>
+                  <button className="link name-link strong" onClick={() => onOpen?.(f.id)}>{f.name}</button>
                   <span className="op-meta">{POS_LABEL[f.position] ?? f.position} · {f.team}{f.age ? ` · age ${f.age}` : ''}</span>
                 </div>
                 <span className={`fa-type fa-${f.type.toLowerCase()}`}>{f.type}</span>

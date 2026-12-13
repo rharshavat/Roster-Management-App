@@ -2,10 +2,10 @@ import Grade from './Grade.jsx';
 import { AVAILABILITY, TAGS, describeAcquisition } from '../lib.js';
 
 // `player.badge` adds a small label (e.g. "Re-signed", "New signing");
-// players not on the roster (new signings) aren't clickable.
+// players not on the roster (rookies, outside signings) open their own page.
 export function PlayerChip({ player, grade: h = {}, onSelect, controls }) {
   if (!player) return null;
-  const clickable = !player.external;
+  const clickable = !!onSelect;
   return (
     <div className={`chip tag-${player.tag ?? 'none'}`}>
       <button className="chip-main" onClick={() => clickable && onSelect(player.id)} disabled={!clickable} title={[TAGS[player.tag], describeAcquisition(player.acquisition)].filter(Boolean).join(' · ')}>
