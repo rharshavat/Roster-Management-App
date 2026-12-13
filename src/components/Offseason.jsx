@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Grade from './Grade.jsx';
 import OffseasonDepth from './OffseasonDepth.jsx';
 import FreeAgentBrowser from './FreeAgentBrowser.jsx';
+import OffseasonGrade from './OffseasonGrade.jsx';
 import * as api from '../api.js';
 import { POST_JUNE1_LIMIT, TOP_N, contractCapHit, evaluate, minimumSalary, newScenario, rookieCost, scenarioPicks, usd } from '../offseason.js';
 
@@ -12,7 +13,7 @@ const fromM = (text) => (text === '' || text == null ? '' : Math.round(Number(te
 
 // 2027 offseason simulator: cuts, re-signings, tenders and new signings,
 // saved as named scenarios. Never changes the real roster.
-export default function Offseason({ roster, grades, onSelect }) {
+export default function Offseason({ roster, grades, careers, pffPlayers, onSelect }) {
   const [data, setData] = useState(null);
   const [doc, setDoc] = useState(null); // { scenarios, activeId }
   const [error, setError] = useState('');
@@ -95,6 +96,8 @@ export default function Offseason({ roster, grades, onSelect }) {
       <ScenarioBar doc={doc} setDoc={setDoc} scenario={scenario} saveState={saveState} />
       {saveState === 'unavailable' && <p className="msg info">Scenarios can’t be saved in this view. Open the page on claude.ai while signed in.</p>}
       {saveState === 'error' && <p className="msg error">Your last change wasn’t saved: {error} <button className="link" onClick={flush}>Try again</button></p>}
+
+      <OffseasonGrade key={scenario.id} base={data.base} scenario={scenario} ev={ev} roster={roster} careers={careers} market={data.market} pffPlayers={pffPlayers} updateScenario={updateScenario} />
 
       <CapSummary ev={ev} start={evaluate(data.base, { moves: {}, signings: [] }, extraPending, data.market?.draft)} />
       <MovesList ev={ev} byId={byId} onUndo={(id) => setMove(id, null)} onRemoveSigning={(sid) => updateScenario((s) => ({ ...s, signings: s.signings.filter((x) => x.id !== sid) }))} />

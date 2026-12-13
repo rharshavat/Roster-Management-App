@@ -286,7 +286,7 @@ export default function App() {
         {tab === 'depth' && <DepthChart roster={roster} pff={pff} grades={grades} onChange={updateRoster} onSelect={openPlayer} />}
         {tab === 'roster' && <RosterTable roster={roster} pff={pff} grades={grades} contracts={contracts} overrides={overrides} teamMode={teamMode} onOverride={setOverride} onSelect={openPlayer} />}
         {tab === 'compare' && <Compare roster={roster} pff={pff} grades={grades} teamMode={teamMode} onSelect={openPlayer} />}
-        {tab === 'offseason' && <Offseason roster={roster} grades={grades} onSelect={openPlayer} />}
+        {tab === 'offseason' && <Offseason roster={roster} grades={grades} careers={careers} pffPlayers={pff?.players} onSelect={openPlayer} />}
       </main>
 
       {selected && (selected === 'new' || roster.players.some((p) => p.id === selected)) && (

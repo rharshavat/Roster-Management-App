@@ -540,3 +540,35 @@ tbody tr:last-child > * { border-bottom: 0; }
 .chip-remove { padding: 0 6px; font-size: 11px; line-height: 20px; margin-left: 2px; }
 .add-cell { width: 1%; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .drag-item { transition: none !important; } }
+
+/* Offseason grade */
+.grade-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.grade-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.grade-head h2 { margin: 0; }
+.grade-actions { display: flex; gap: 6px; }
+.grade-summary { display: flex; align-items: flex-start; gap: 14px; margin: 10px 0; }
+.grade-summary > div:nth-child(2) { flex: 1; min-width: 0; }
+.grade-letter { font-size: 44px; font-weight: 800; line-height: 1; min-width: 72px; text-align: center; padding: 10px 8px; border-radius: 10px; }
+.grade-headline { margin: 2px 0 4px; font-size: 18px; color: var(--ink); }
+.grade-stale { color: var(--warn-fg); }
+.grade-history { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 13px; }
+.grade-history .hist, .grade-pill { display: inline-block; min-width: 28px; text-align: center; padding: 1px 6px; border-radius: 6px; font-weight: 700; font-size: 13px; }
+.g-A { background: var(--ok-bg); color: var(--ok-fg); }
+.g-B { background: var(--info-bg); color: var(--info-fg); }
+.g-C { background: var(--warn-bg); color: var(--warn-fg); }
+.g-D, .g-F { background: var(--err-bg); color: var(--err-fg); }
+.grade-parts { width: 100%; border-collapse: collapse; margin: 6px 0 12px; }
+.grade-parts th { text-align: left; font-weight: 600; white-space: nowrap; padding: 5px 8px 5px 0; vertical-align: top; }
+.grade-parts th small { font-weight: 400; opacity: .7; }
+.grade-parts td { padding: 5px 8px 5px 0; vertical-align: top; }
+.grade-parts tr + tr { border-top: 1px solid var(--border); }
+.grade-lede { font-size: 16px; line-height: 1.5; }
+.grade-section h4, .grade-improve h4 { margin: 14px 0 4px; }
+.grade-section p { margin: 0; line-height: 1.55; }
+.grade-bw { margin-top: 12px; }
+.grade-bw p, .grade-verdict { margin: 6px 0; line-height: 1.5; }
+.grade-improve ul { margin: 4px 0; padding-left: 20px; }
+@media (max-width: 640px) {
+  .grade-parts th { white-space: normal; }
+  .grade-letter { font-size: 34px; min-width: 56px; }
+}
