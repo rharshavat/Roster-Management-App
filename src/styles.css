@@ -416,3 +416,52 @@ tbody tr:last-child > * { border-bottom: 0; }
 /* Autosave status */
 .save-state { font-size: 13px; color: var(--on-band-muted); align-self: center; white-space: nowrap; }
 .save-state.save-error { color: var(--orange); font-weight: 600; }
+
+/* 2027 offseason simulator */
+.scenario-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+.scenario-pick { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.scenario-pick form { display: flex; gap: 6px; }
+.scenario-pick select, .scenario-pick input { min-width: 0; max-width: 60vw; }
+.scenario-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.scenario-save { font-size: 12px; color: var(--muted); }
+.scenario-save.save-error { color: var(--err-fg); font-weight: 600; }
+.cap-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.cap-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.cap-tile.big { grid-column: 1 / -1; }
+.cap-value { font-size: 20px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cap-tile.big .cap-value { font-size: 30px; }
+.cap-tile.neg .cap-value { color: var(--err-fg); }
+.cap-tile.pos .cap-value { color: var(--ok-fg); }
+.cap-label { font-size: 12px; color: var(--muted); }
+.cap-summary .msg { grid-column: 1 / -1; margin: 0; }
+.moves-list { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.moves-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 6px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; font-size: 14px; }
+.moves-list li > span:first-child { flex: 1; min-width: 0; }
+.gain { color: var(--ok-fg); }
+.cost { color: var(--err-fg); }
+.offseason-table td { vertical-align: middle; }
+.offseason-table tr.cut td { background: var(--hover); }
+.offseason-table tr.cut .op-player .link { text-decoration: line-through; }
+.offseason-table select { font-size: 13px; }
+.op-player { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 150px; }
+.op-player .strong, .strong { font-weight: 700; }
+.op-player .link { text-decoration: none; }
+.op-meta { font-size: 12px; color: var(--muted); }
+.op-sub { display: block; font-size: 11px; color: var(--muted); }
+.pending-list { display: flex; flex-direction: column; gap: 8px; }
+.pending-row { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.pending-row.walk { opacity: 0.6; }
+.pending-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pending-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.fa-type { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--info-bg); color: var(--info-fg); white-space: nowrap; }
+.fa-rfa { background: var(--warn-bg); color: var(--warn-fg); }
+.fa-erfa { background: var(--ok-bg); color: var(--ok-fg); }
+.fa-unknown { background: var(--neutral-bg); color: var(--neutral-fg); }
+.estimate { font-size: 13px; text-align: left; }
+.comps .hint { margin-top: 0; }
+.contract-editor { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; padding: 10px; background: var(--hover); border-radius: 6px; }
+.contract-editor label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.contract-editor input { width: 96px; color: var(--text); }
+.editor-result { font-size: 13px; color: var(--text); }
+.signing-form { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.signing-form > label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); max-width: 320px; }

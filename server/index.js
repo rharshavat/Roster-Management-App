@@ -5,6 +5,12 @@ import { ROOT, readRoster, validateRoster, writeRoster } from './store.js';
 import { loadPffData, loadPlayerReports, syncPff } from './pff.js';
 import { loadCareers, readCareer, syncCareers } from './career.js';
 import { loadContracts } from './contracts.js';
+import { loadMarket } from './market.js';
+import { readFile, writeFile, rename } from 'node:fs/promises';
+
+const OFFSEASON_FILE = path.join(ROOT, 'data', 'offseason-2027.json');
+const SCENARIOS_FILE = path.join(ROOT, 'data', 'offseason-scenarios.json');
+const readJson = async (f, fallback) => { try { return JSON.parse(await readFile(f, 'utf8')); } catch { return fallback; } };
 
 try { process.loadEnvFile(path.join(ROOT, '.env')); } catch {}
 
@@ -49,6 +55,28 @@ app.get('/api/players/:id/career', async (req, res, next) => {
 
 app.get('/api/careers', async (_req, res, next) => {
   try { res.json(await loadCareers(await readRoster())); } catch (e) { next(e); }
+});
+
+// 2027 offseason simulator: OverTheCap baseline, market estimates, saved scenarios.
+app.get('/api/offseason', async (_req, res, next) => {
+  try {
+    res.json({
+      base: await readJson(OFFSEASON_FILE, null),
+      market: await loadMarket(),
+      scenarios: await readJson(SCENARIOS_FILE, { scenarios: [], activeId: null }),
+    });
+  } catch (e) { next(e); }
+});
+
+app.put('/api/offseason/scenarios', async (req, res, next) => {
+  try {
+    const doc = req.body;
+    if (!doc || !Array.isArray(doc.scenarios)) return res.status(400).json({ error: 'Expected { scenarios: [...] }' });
+    const tmp = `${SCENARIOS_FILE}.tmp`;
+    await writeFile(tmp, JSON.stringify(doc, null, 2) + '\n');
+    await rename(tmp, SCENARIOS_FILE);
+    res.json({ ok: true });
+  } catch (e) { next(e); }
 });
 
 let careerSync = null;

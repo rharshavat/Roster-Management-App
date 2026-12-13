@@ -102,6 +102,42 @@ export async function playerCareer(id, refresh = false) {
   return json(await fetch(`/api/players/${encodeURIComponent(id)}/career${refresh ? '?refresh=1' : ''}`));
 }
 
+// ---- 2027 offseason simulator ----
+const OFFSEASON_DOC = 'app/offseason';
+
+/** { base, market, scenarios: { scenarios, activeId }, storage } */
+export async function loadOffseason() {
+  if (MODE === 'server') return { ...(await json(await fetch('/api/offseason'))), storage: 'server' };
+  const empty = { scenarios: [], activeId: null };
+  const db = await getDb();
+  let scenarios = empty;
+  let storage = 'none';
+  if (db) {
+    try {
+      const snap = await db.doc(OFFSEASON_DOC).get();
+      if (snap.exists && Array.isArray(snap.data()?.scenarios)) scenarios = snap.data();
+      storage = 'db';
+    } catch { storage = 'none'; }
+  }
+  return { base: SNAPSHOT.offseason ?? null, market: SNAPSHOT.market ?? null, scenarios, storage };
+}
+
+export async function saveScenarios(doc) {
+  if (MODE === 'server') {
+    return json(await fetch('/api/offseason/scenarios', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc),
+    }));
+  }
+  const db = await getDb();
+  if (!db) throw new Error('Saving is not available in this view.');
+  try {
+    await db.doc(OFFSEASON_DOC).set({ ...doc, savedAt: new Date().toISOString() });
+  } catch (e) {
+    throw new Error(e?.message ?? 'Saving failed.');
+  }
+  return { ok: true };
+}
+
 export function compactCareer(c) {
   return {
     unit: c.unit, gradeLabel: c.gradeLabel, fetchedAt: c.fetchedAt,

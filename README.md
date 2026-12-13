@@ -46,6 +46,16 @@ In the Claude Code cloud environment no `.env` is needed: the network proxy adds
 
 The same API is available from the terminal through [Restish](https://rest.sh), e.g. `restish pff team-roster nfl chicago-bears -o json`. See developer.pff.com for setup.
 
+## 2027 offseason simulator
+
+The **2027 offseason** tab plays out the offseason without touching the real roster:
+
+- **Cap baseline** (`data/offseason-2027.json`): OverTheCap's Bears calculator, 2027 tab, transcribed from screenshots: team cap $329,114,912, 43 contracts totalling $351,273,983 (−$22,159,071 of space), each player's base, prorated bonus, guarantees, cap hit, dead money and savings, plus the pending free agents with their UFA/RFA/ERFA type. A $366,334 gap between OverTheCap's total and the itemized contracts is carried as other liabilities (most likely dead money from released players).
+- **Cuts**: pre–June 1 uses OverTheCap's dead money; post–June 1 keeps this year's prorated bonus and guaranteed pay in 2027 and moves the rest to 2028.
+- **Re-sign / tender / let walk** pending free agents, and **add signings** (free-agent targets or anyone). A new deal's 2027 cap hit is its signing bonus prorated over up to five years plus an even share of the rest. Only the top 51 cap hits count.
+- **Contract estimates** (`npm run sync:market`): for each pending free agent, the closest comparable veteran contracts signed 2024–26 at the same PFF position, matched on the season-before PFF grade, snaps and age (PFF league-wide leaderboards + nflverse contracts), scaled to a ≈$330M 2027 cap. Each estimate shows its comparables.
+- **Scenarios** are named, duplicated and autosaved (`data/offseason-scenarios.json` locally, the artifact database on claude.ai).
+
 ## Contracts
 
 `npm run sync:contracts` downloads nflverse's copy of OverTheCap contract data (`historical_contracts.parquet` from the nflverse-data `contracts` release) and matches it to the roster by name, then draft year, college and position. Each player page shows the current deal, cap by season and contract history; the roster table has a sortable cap-hit column. The data is cached in `data/pff-cache/contracts.json` (git-ignored). It can lag OverTheCap by days, and the CSV version of the same release stopped updating in 2022, so the app reads the Parquet file.

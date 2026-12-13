@@ -24,12 +24,28 @@ const family = (pos) => FAMILY[(pos ?? '').toUpperCase()] ?? pos;
 const plain = (v) => (v && typeof v.toJSON === 'function' ? v.toJSON() : v);
 const list = (v) => (v ? v.toArray().map(plain) : []);
 
+const PARQUET = path.join(CACHE_DIR, 'historical_contracts.parquet');
+
+// The whole league's contract history as an Arrow table. Downloaded once
+// per sync and kept on disk so the market estimates can reuse it.
+export async function contractsTable({ log = console.log, refresh = true } = {}) {
+  let bytes;
+  if (!refresh) {
+    try { bytes = new Uint8Array(await readFile(PARQUET)); } catch { /* download below */ }
+  }
+  if (!bytes) {
+    log('Downloading nflverse contracts (OverTheCap)…');
+    const res = await fetch(SOURCE);
+    if (!res.ok) throw new Error(`Contracts download failed: HTTP ${res.status}`);
+    bytes = new Uint8Array(await res.arrayBuffer());
+    await mkdir(CACHE_DIR, { recursive: true });
+    await writeFile(PARQUET, bytes);
+  }
+  return tableFromIPC(readParquet(bytes).intoIPCStream());
+}
+
 export async function syncContracts(roster, { log = console.log } = {}) {
-  log('Downloading nflverse contracts (OverTheCap)…');
-  const res = await fetch(SOURCE);
-  if (!res.ok) throw new Error(`Contracts download failed: HTTP ${res.status}`);
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  const table = tableFromIPC(readParquet(bytes).intoIPCStream());
+  const table = await contractsTable({ log });
 
   const col = (name) => table.getChild(name);
   const [player, active, yearSigned] = ['player', 'is_active', 'year_signed'].map(col);

@@ -3,10 +3,11 @@ import DepthChart from './components/DepthChart.jsx';
 import RosterTable from './components/RosterTable.jsx';
 import PlayerPanel from './components/PlayerPanel.jsx';
 import Compare from './components/Compare.jsx';
+import Offseason from './components/Offseason.jsx';
 import { GRADE_MODES, RESERVE_STATUSES, gradeFor, loadPref, savePref } from './lib.js';
 import * as api from './api.js';
 
-const TABS = ['depth', 'roster', 'compare'];
+const TABS = ['depth', 'roster', 'compare', 'offseason'];
 const SAVE_DELAY_MS = 600;
 const UNDO_LIMIT = 30;
 
@@ -278,12 +279,14 @@ export default function App() {
         <button role="tab" aria-selected={tab === 'depth'} onClick={() => goTab('depth')}>Depth chart</button>
         <button role="tab" aria-selected={tab === 'roster'} onClick={() => goTab('roster')}>Full roster</button>
         <button role="tab" aria-selected={tab === 'compare'} onClick={() => goTab('compare')}>PFF comparison</button>
+        <button role="tab" aria-selected={tab === 'offseason'} onClick={() => goTab('offseason')}>2027 offseason</button>
       </nav>
 
       <main>
         {tab === 'depth' && <DepthChart roster={roster} pff={pff} grades={grades} onChange={updateRoster} onSelect={openPlayer} />}
         {tab === 'roster' && <RosterTable roster={roster} pff={pff} grades={grades} contracts={contracts} overrides={overrides} teamMode={teamMode} onOverride={setOverride} onSelect={openPlayer} />}
         {tab === 'compare' && <Compare roster={roster} pff={pff} grades={grades} teamMode={teamMode} onSelect={openPlayer} />}
+        {tab === 'offseason' && <Offseason roster={roster} grades={grades} onSelect={openPlayer} />}
       </main>
 
       {selected && (selected === 'new' || roster.players.some((p) => p.id === selected)) && (
@@ -299,7 +302,7 @@ export default function App() {
           onCareerLoaded={(id, c) => setCareers((cs) => ({ ...cs, [id]: c }))}
           onChange={updateRoster}
           onClose={closePlayer}
-          backLabel={{ depth: 'Depth chart', roster: 'Full roster', compare: 'PFF comparison' }[tab]}
+          backLabel={{ depth: 'Depth chart', roster: 'Full roster', compare: 'PFF comparison', offseason: '2027 offseason' }[tab]}
         />
       )}
     </div>

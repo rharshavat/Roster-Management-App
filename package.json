@@ -14,7 +14,8 @@
     "sync:careers": "node scripts/sync-careers.js",
     "build:artifact": "node scripts/build-artifact.js",
     "sync:players": "node scripts/sync-players.js",
-    "sync:contracts": "node scripts/sync-contracts.js"
+    "sync:contracts": "node scripts/sync-contracts.js",
+    "sync:market": "node scripts/sync-market.js"
   },
   "dependencies": {
     "apache-arrow": "^21.2.0",

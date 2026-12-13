@@ -11,6 +11,7 @@ import { ROOT, readRoster } from '../server/store.js';
 import { loadPffData, loadPlayerReports } from '../server/pff.js';
 import { readCareer } from '../server/career.js';
 import { loadContracts } from '../server/contracts.js';
+import { loadMarket } from '../server/market.js';
 
 execSync('npx vite build', { cwd: ROOT, stdio: 'inherit' });
 
@@ -30,7 +31,9 @@ for (const p of roster.players) {
   if (r?.reports.length) reports[p.id] = r;
 }
 const contracts = await loadContracts();
-const snapshot = { builtAt: new Date().toISOString(), roster, pff, careers, reports, contracts };
+const offseason = JSON.parse(await readFile(path.join(ROOT, 'data', 'offseason-2027.json'), 'utf8'));
+const market = await loadMarket();
+const snapshot = { builtAt: new Date().toISOString(), roster, pff, careers, reports, contracts, offseason, market };
 
 // Keep "</script" sequences from closing the inline tags early.
 const safe = (s) => s.replace(/<\/(script)/gi, '<\\/$1');
