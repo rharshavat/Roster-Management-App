@@ -32,7 +32,7 @@ export default function OffseasonDepth({ roster, scenario, ev, grades, prospects
   const externalGrade = (career, rookie, fallback, collegeAll) => {
     if (teamMode === 'season') {
       const row = career?.seasons.find((x) => x.league === (rookie ? 'ncaa' : 'nfl') && x.phase !== 'pre' && x.season === 2026 && x.grade != null);
-      if (row) return { grade: row.grade, snaps: row.snaps, mode: 'season', kind: rookie ? 'college' : null, label: `2026 ${rookie ? 'college ' : ''}${career.gradeLabel.toLowerCase()} (${row.teams.join('/')})` };
+      if (row) return { grade: row.grade, snaps: row.snaps, mode: 'season', kind: rookie ? 'college' : null, mark: rookie ? 'C' : undefined, label: `2026 ${rookie ? 'college ' : ''}${career.gradeLabel.toLowerCase()} (${row.teams.join('/')})` };
       return fallback;
     }
     if (!career) return teamMode === 'all' && collegeAll ? { ...collegeAll, mode: 'all' } : { grade: null, snaps: null, mode: teamMode, label: 'No PFF career downloaded yet' };
@@ -50,7 +50,7 @@ export default function OffseasonDepth({ roster, scenario, ev, grades, prospects
       ?? (p.name?.trim() ? prospectList.find((q) => q.boardRank && q.name.toLowerCase() === p.name.trim().toLowerCase()) : null);
     if (!x) continue;
     chartGrades[p.id] = externalGrade(externalCareers?.[x.id], true,
-      x.grade2026 != null ? { grade: x.grade2026, snaps: x.snaps2026, mode: 'season', kind: 'college', label: `2026 PFF college grade (${x.school})` } : {},
+      x.grade2026 != null ? { grade: x.grade2026, snaps: x.snaps2026, mode: 'season', kind: 'college', mark: 'C', label: `2026 PFF college grade (${x.school})` } : {},
       x.grade != null ? { grade: x.grade, snaps: x.snaps, label: `PFF college grade 2025–26 (${x.school})` } : null);
   }
 
