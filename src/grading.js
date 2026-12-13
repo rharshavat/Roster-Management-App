@@ -119,16 +119,22 @@ export function gradeOffseason({ base, scenario, ev, roster, careers, market, pf
   const groupShort = done.groups.reduce((t, g) => t + g.short, 0);
   const complete = clamp(100 - done.emptyStarters.length * 12 - (qbCount < 2 ? 15 : 0) - (ls ? 0 : 8) - groupShort * 3 - Math.max(0, 53 - done.rosterCount) * 1.5);
   const prospectList = market?.prospects?.players ?? [];
-  const prospectOf = (p) => prospectList.find((x) => x.id === p.prospectId) ?? (p.name ? prospectList.find((x) => x.boardRank && x.name.toLowerCase() === p.name.trim().toLowerCase()) : null);
+  const sameName = (p) => (x) => x.name.toLowerCase() === p.name.trim().toLowerCase();
+  const prospectOf = (p) => prospectList.find((x) => x.id === p.prospectId)
+    ?? (p.name ? prospectList.find((x) => x.boardRank && sameName(p)(x)) ?? prospectList.find(sameName(p)) : null);
+  const boardSize = market?.prospects?.board?.count ?? 0;
+  // A prospect off the board counts as ranked just past its end, when the board reaches well past the pick.
+  const rankOf = (p, x) => x?.boardRank ?? (x && boardSize && boardSize >= p.overall * 1.5 ? boardSize + 1 : null);
   // Draft value: where each pick's prospect sits on the big board vs. the pick number.
-  const drafted = (ev.picks ?? []).filter((p) => !p.traded).map((p) => ({ p, x: prospectOf(p) })).filter(({ x }) => x?.boardRank);
-  const reaches = drafted.filter(({ p, x }) => x.boardRank > p.overall * 1.5);
-  const steals = drafted.filter(({ p, x }) => x.boardRank < p.overall * 0.8);
-  const draftAdj = steals.length * 3 - reaches.reduce((t, { p, x }) => t + Math.min(12, (x.boardRank / p.overall - 1.5) * 6), 0);
+  const drafted = (ev.picks ?? []).filter((p) => !p.traded).map((p) => { const x = prospectOf(p); return { p, x, rank: rankOf(p, x) }; }).filter(({ rank }) => rank);
+  const reaches = drafted.filter(({ p, rank }) => rank > p.overall * 1.5);
+  const steals = drafted.filter(({ p, rank }) => rank < p.overall * 0.8);
+  const draftAdj = steals.length * 3 - reaches.reduce((t, { p, rank }) => t + Math.min(12, (rank / p.overall - 1.5) * 6), 0);
+  const where = ({ x }) => (x.boardRank ? `board #${x.boardRank}` : `not in the board’s top ${boardSize}`);
   const value = clamp(80 - overpay / 1e6 * 1.5 + underpay / 1e6 * 0.5 + draftAdj);
   const draftNote = [
-    reaches.length && `reach${reaches.length > 1 ? 'es' : ''}: ${reaches.map(({ p, x }) => `${x.name} (board #${x.boardRank}) at #${p.overall}`).join(', ')}`,
-    steals.length && `value: ${steals.map(({ p, x }) => `${x.name} (board #${x.boardRank}) at #${p.overall}`).join(', ')}`,
+    reaches.length && `reach${reaches.length > 1 ? 'es' : ''}: ${reaches.map((d) => `${d.x.name} (${where(d)}) at #${d.p.overall}`).join(', ')}`,
+    steals.length && `value: ${steals.map((d) => `${d.x.name} (${where(d)}) at #${d.p.overall}`).join(', ')}`,
   ].filter(Boolean).join('; ');
   const risk = clamp(90 - lightStarters.length * 6 - oldStarters.length * 4 - rookieStarters.length * 3);
   const parts = [
@@ -137,7 +143,7 @@ export function gradeOffseason({ base, scenario, ev, roster, careers, market, pf
     { key: 'complete', label: 'Roster completeness', weight: 0.2, score: complete, note: gaps.length ? gaps.slice(0, 5).join(', ') : `${done.rosterCount}/53, every starting spot filled` },
     { key: 'value', label: 'Contracts & draft value', weight: 0.1, score: value, note: [priced.length ? `${usd(overpay)} a year over contract estimates, ${usd(underpay)} under` : 'No deals with a market estimate', draftNote].filter(Boolean).join('; ') },
     { key: 'risk', label: 'Risk', weight: 0.1, score: risk, note: [lightStarters.length && `${lightStarters.length} starter(s) under 300 snaps`, oldStarters.length && `${oldStarters.length} starter(s) 33+`, rookieStarters.length && `${rookieStarters.length} rookie starter(s)`].filter(Boolean).join(', ') || 'Proven, prime-age starters' },
-  ].map((p) => ({ ...p, score: Math.round(p.score), letter: letterFor(p.score) }));
+  ].map((p) => ({ ...p, score: Math.round(p.score), letter: letterFor(Math.round(p.score)) }));
   const score = Math.round(parts.reduce((t, p) => t + p.score * p.weight, 0));
 
   const draft = market?.draft;

@@ -84,7 +84,12 @@ export async function syncProspects({ log = console.log, refresh = false } = {})
   }
   const matchOf = new Map(); // PFF id → board entry
   const unmatched = [];
+  const seen = new Set();
   for (const b of board?.players ?? []) {
+    // Some boards list a player twice (at two positions); keep the higher rank.
+    const key = `${normalizeName(b.name)}|${String(b.school).toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
     const cands = (byName.get(normalizeName(b.name)) ?? []).filter((p) => !matchOf.has(p.id));
     const scored = cands.map((p) => ({ p, s: schoolScore(b.school, p.school) })).sort((x, y) => y.s - x.s || snapsOf(y.p) - snapsOf(x.p));
     const best = scored[0];
