@@ -134,6 +134,49 @@ function leagueFreeAgents(table, pool, g2026, g2025) {
   return kept;
 }
 
+// Rookie wage scale for 2027: every 2026 draft pick's contract by overall
+// slot (nflverse), scaled by cap growth. A rookie's first-year cap hit runs
+// about 90% of a quarter of the deal (checked against the Bears' 2026 picks,
+// whose 2027 hits OverTheCap lists at 91-97% of value / 4).
+function rookieScale(table, growth) {
+  const col = (n) => table.getChild(n);
+  const bySlot = new Map();
+  for (let i = 0; i < table.numRows; i++) {
+    if (Number(col('draft_year').get(i)) !== 2026 || Number(col('year_signed').get(i)) !== 2026) continue;
+    const overall = Number(col('draft_overall').get(i));
+    const total = Number(col('value').get(i));
+    if (!overall || !(total > 0) || bySlot.has(overall)) continue;
+    bySlot.set(overall, total * 1e6 * growth);
+  }
+  const slots = [...bySlot.keys()].sort((a, b) => a - b);
+  const out = [];
+  for (let o = 1; o <= slots.at(-1); o++) {
+    // Unsigned slots borrow the nearest signed neighbours' average.
+    let total = bySlot.get(o);
+    if (total == null) {
+      const lo = slots.filter((x) => x < o).at(-1), hi = slots.find((x) => x > o);
+      total = ((bySlot.get(lo) ?? bySlot.get(hi)) + (bySlot.get(hi) ?? bySlot.get(lo))) / 2;
+    }
+    out.push({ overall: o, total: Math.round(total / 1000) * 1000, year1: Math.round((total / 4) * 0.9 / 1000) * 1000 });
+  }
+  return out;
+}
+
+// Projected 2027 draft slot within each round from current records
+// (worst record picks first; point differential breaks ties). Playoff
+// results and compensatory picks aren't modeled.
+async function draftOrder(log) {
+  log('Fetching NFL standings for the projected draft order…');
+  const data = await pffGet('/v1/teams/overview', { league: 'nfl', season: 2026 }, 3);
+  const teams = (Object.values(data)[0] ?? []).map((t) => ({
+    abbr: t.abbreviation, name: t.name, wins: t.wins, losses: t.losses, ties: t.ties ?? 0,
+    pct: (t.wins + 0.5 * (t.ties ?? 0)) / Math.max(1, t.wins + t.losses + (t.ties ?? 0)),
+    diff: (t.points_scored ?? 0) - (t.points_allowed ?? 0),
+  }));
+  teams.sort((a, b) => a.pct - b.pct || a.diff - b.diff);
+  return teams.map((t, i) => ({ ...t, slot: i + 1 }));
+}
+
 export async function syncMarket(roster, offseason, { log = console.log } = {}) {
   await mkdir(CACHE_DIR, { recursive: true });
   const table = await contractsTable({ log, refresh: false });
@@ -221,7 +264,14 @@ export async function syncMarket(roster, offseason, { log = console.log } = {}) 
   const g2026 = new Map((await seasonGrades(2026, log)).map((g) => [`${normalizeName(g.name)}|${g.position}`, g]));
   const freeAgents = leagueFreeAgents(table, pool, g2026, grades[2025]);
   log(`League free agents: ${freeAgents.length} kept (top ${PER_POSITION} per position), ${freeAgents.filter((x) => x.estimate).length} with estimates.`);
-  const doc = { builtAt: new Date().toISOString(), leagueCap2027: LEAGUE_CAP_2027, poolSize: pool.length, players: out, freeAgents };
+  const order = await draftOrder(log);
+  const bears = order.find((t) => t.abbr === 'CHI');
+  const draft = {
+    order, bearsSlot: bears?.slot ?? 16, bearsRecord: bears ? `${bears.wins}-${bears.losses}${bears.ties ? `-${bears.ties}` : ''}` : null,
+    rookieScale: rookieScale(table, LEAGUE_CAP_2027 / capByYear[2026]),
+  };
+  log(`Draft: Bears ${draft.bearsRecord} → pick ${draft.bearsSlot} in each round; rookie scale for ${draft.rookieScale.length} slots.`);
+  const doc = { builtAt: new Date().toISOString(), leagueCap2027: LEAGUE_CAP_2027, poolSize: pool.length, players: out, freeAgents, draft };
   await writeFile(OUT, JSON.stringify(doc));
   log(`Market estimates for ${Object.values(out).filter((x) => x.estimate).length}/${Object.keys(out).length} pending free agents.`);
   return doc;

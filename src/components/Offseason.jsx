@@ -3,7 +3,7 @@ import Grade from './Grade.jsx';
 import OffseasonDepth from './OffseasonDepth.jsx';
 import FreeAgentBrowser from './FreeAgentBrowser.jsx';
 import * as api from '../api.js';
-import { POST_JUNE1_LIMIT, TOP_N, contractCapHit, evaluate, minimumSalary, newScenario, usd } from '../offseason.js';
+import { POST_JUNE1_LIMIT, TOP_N, contractCapHit, evaluate, minimumSalary, newScenario, rookieCost, scenarioPicks, usd } from '../offseason.js';
 
 const SAVE_DELAY_MS = 600;
 const M = 1e6;
@@ -77,7 +77,7 @@ export default function Offseason({ roster, grades, onSelect }) {
   if (!data || !doc) return <p className="hint">Loading 2027 cap data…</p>;
 
   const scenario = doc.scenarios.find((s) => s.id === doc.activeId) ?? doc.scenarios[0];
-  const ev = evaluate(data.base, scenario, extraPending);
+  const ev = evaluate(data.base, scenario, extraPending, data.market?.draft);
   const market = data.market?.players ?? {};
 
   const updateScenario = (fn) => setDoc((d) => ({
@@ -96,7 +96,7 @@ export default function Offseason({ roster, grades, onSelect }) {
       {saveState === 'unavailable' && <p className="msg info">Scenarios can’t be saved in this view. Open the page on claude.ai while signed in.</p>}
       {saveState === 'error' && <p className="msg error">Your last change wasn’t saved: {error} <button className="link" onClick={flush}>Try again</button></p>}
 
-      <CapSummary ev={ev} />
+      <CapSummary ev={ev} start={evaluate(data.base, { moves: {}, signings: [], picks: scenarioPicks(null, data.market?.draft) }, extraPending, data.market?.draft)} />
       <MovesList ev={ev} byId={byId} onUndo={(id) => setMove(id, null)} onRemoveSigning={(sid) => updateScenario((s) => ({ ...s, signings: s.signings.filter((x) => x.id !== sid) }))} />
 
       <OffseasonDepth roster={roster} scenario={scenario} ev={ev} grades={grades} onSelect={onSelect} updateScenario={updateScenario} />
@@ -114,13 +114,18 @@ export default function Offseason({ roster, grades, onSelect }) {
       </section>
 
       <section className="unit">
+        <h2>2027 draft <small>{ev.picks.filter((p) => !p.traded).length} picks</small></h2>
+        <DraftPicks ev={ev} draft={data.market?.draft} scenario={scenario} updateScenario={updateScenario} />
+      </section>
+
+      <section className="unit">
         <h2>New signings <small>{ev.signed.length}</small></h2>
         <NewSignings ev={ev} roster={roster} updateScenario={updateScenario} freeAgents={data.market?.freeAgents ?? []} />
       </section>
 
       <p className="hint">
         Baseline: {data.base.source} Team cap {usd(data.base.teamCap, { exact: true })}; OverTheCap’s starting cap space {usd(data.base.baseline.capSpace, { exact: true })}.
-        {' '}Only the top {TOP_N} cap hits count in the offseason. The 2027 draft class isn’t included.
+        {' '}Only the top {TOP_N} cap hits count in the offseason, so late-round rookies may not add to the cap.
       </p>
     </div>
   );
@@ -166,13 +171,14 @@ function ScenarioBar({ doc, setDoc, scenario, saveState }) {
   );
 }
 
-function CapSummary({ ev }) {
-  const delta = ev.capSpace - ev.baselineSpace;
+function CapSummary({ ev, start }) {
+  // Compared with doing nothing: today's contracts plus the default draft picks.
+  const delta = ev.capSpace - start.capSpace;
   return (
     <div className="cap-summary">
       <div className={`cap-tile big ${ev.capSpace < 0 ? 'neg' : 'pos'}`}>
         <span className="cap-value">{usd(ev.capSpace)}</span>
-        <span className="cap-label">2027 cap space{delta ? ` · ${delta > 0 ? '+' : ''}${usd(delta)} vs. now` : ''}</span>
+        <span className="cap-label">2027 cap space, rookies included{delta ? ` · ${delta > 0 ? '+' : ''}${usd(delta)} vs. no moves` : ''}</span>
       </div>
       <div className="cap-tile"><span className="cap-value">{usd(ev.teamCap)}</span><span className="cap-label">Team cap</span></div>
       <div className="cap-tile"><span className="cap-value">{usd(ev.top51)}</span><span className="cap-label">Top {TOP_N} contracts</span></div>
@@ -424,6 +430,62 @@ function NewSignings({ ev, roster, updateScenario, freeAgents }) {
         </div>
       )}
       {browsing && !adding && <FreeAgentBrowser freeAgents={freeAgents} signedIds={signedIds} onSign={signFromBrowser} />}
+    </>
+  );
+}
+
+const DRAFT_POSITIONS = ['', 'QB', 'RB', 'WR', 'TE', 'OT', 'OG', 'C', 'DE', 'DT', 'LB', 'CB', 'S', 'K', 'P', 'LS'];
+
+// The Bears' 2027 picks: projected slot, rookie cost, and an optional
+// position and name so the pick fills a spot on the 2027 depth chart.
+function DraftPicks({ ev, draft, scenario, updateScenario }) {
+  if (!draft?.rookieScale?.length) return <p className="hint">No draft data yet.</p>;
+  const setPicks = (fn) => updateScenario((s) => ({ ...s, picks: fn(scenarioPicks(s, draft)) }));
+  const setPick = (id, v) => setPicks((ps) => ps.map((p) => (p.id === id ? { ...p, ...v } : p)));
+  const addPick = () => setPicks((ps) => {
+    const round = 1;
+    return [...ps, { id: `pick-x${Date.now().toString(36)}`, round, overall: (round - 1) * 32 + draft.bearsSlot, position: '', name: '', traded: false, added: true }];
+  });
+  return (
+    <>
+      <p className="hint">
+        Projected from the Bears’ {draft.bearsRecord} record: pick {draft.bearsSlot} in each round (playoff results and compensatory picks aren’t modeled).
+        A rookie’s 2027 cap hit comes from the 2026 rookie contract at the same slot, scaled to the 2027 cap. Edit a pick number for trades, or mark a pick traded away.
+        Pick a position to put the rookie on the 2027 depth chart; prospect names are optional.
+      </p>
+      <div className="pick-list">
+        {ev.picks.map((p) => (
+          <div key={p.id} className={`pick-row ${p.traded ? 'traded' : ''}`}>
+            <div className="pick-head">
+              <span className="strong">Round {p.round}</span>
+              <label className="pick-num">Pick #
+                <input inputMode="numeric" value={p.overall} aria-label={`Overall pick number, round ${p.round}`}
+                  onChange={(e) => {
+                    const overall = Math.max(1, Math.min(draft.rookieScale.length, Math.round(Number(e.target.value) || 1)));
+                    setPick(p.id, { overall, round: Math.min(7, Math.ceil(overall / 32)) });
+                  }} />
+              </label>
+              <span className="pick-cost">{p.traded ? 'Traded away' : <>2027 cap <b>{usd(p.cost.year1)}</b> · {usd(rookieCost(draft, p.overall).total)} / 4 yrs</>}</span>
+            </div>
+            {!p.traded && (
+              <div className="pick-body">
+                <select value={p.position} onChange={(e) => setPick(p.id, { position: e.target.value })} aria-label={`Position for round ${p.round} pick`}>
+                  {DRAFT_POSITIONS.map((x) => <option key={x} value={x}>{x || 'Best available'}</option>)}
+                </select>
+                <input value={p.name} placeholder="Prospect name (optional)" onChange={(e) => setPick(p.id, { name: e.target.value })} aria-label={`Prospect for round ${p.round} pick`} />
+              </div>
+            )}
+            <div className="pick-actions">
+              <button className="link" onClick={() => setPick(p.id, { traded: !p.traded })}>{p.traded ? 'Get it back' : 'Trade away'}</button>
+              {p.added && <button className="link" onClick={() => setPicks((ps) => ps.filter((x) => x.id !== p.id))}>Remove</button>}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="scenario-actions">
+        <button onClick={addPick}>+ Add an acquired pick</button>
+        {scenario.picks && <button onClick={() => updateScenario((s) => { const { picks, ...rest } = s; return rest; })}>Reset picks</button>}
+      </div>
     </>
   );
 }

@@ -45,7 +45,25 @@ export function newScenario(name = 'New scenario') {
 }
 
 // Everything the page shows for one scenario.
-export function evaluate(base, scenario, extraPending = []) {
+// The Bears' 2027 picks: the scenario's own list once edited, otherwise
+// one pick per round at the projected slot.
+export function scenarioPicks(scenario, draft) {
+  if (scenario?.picks) return scenario.picks;
+  const slot = draft?.bearsSlot ?? 16;
+  return [1, 2, 3, 4, 5, 6, 7].map((round) => ({ id: `pick-r${round}`, round, overall: (round - 1) * 32 + slot, position: '', name: '', traded: false }));
+}
+
+export function rookieCost(draft, overall) {
+  const scale = draft?.rookieScale ?? [];
+  if (!scale.length) return { total: 0, year1: 0 };
+  return scale[Math.min(Math.max(1, Math.round(overall)), scale.length) - 1];
+}
+
+export function pickLabel(p) {
+  return p.name?.trim() || `Rd ${p.round} pick #${p.overall}`;
+}
+
+export function evaluate(base, scenario, extraPending = [], draft = null) {
   const moves = scenario?.moves ?? {};
   const signings = scenario?.signings ?? [];
   const books = []; // contracts counting toward 2027: { id, name, cap, kind }
@@ -81,6 +99,14 @@ export function evaluate(base, scenario, extraPending = []) {
     return { ...s, newCap: cap };
   });
 
+  // Draft picks the Bears still own: rookie first-year cap hits by slot.
+  const picks = scenarioPicks(scenario, draft).map((p) => {
+    if (p.traded) return { ...p, cost: null };
+    const cost = rookieCost(draft, p.overall);
+    books.push({ id: p.id, name: pickLabel(p), cap: cost.year1, kind: 'rookie' });
+    return { ...p, cost };
+  });
+
   const sorted = [...books].sort((a, b) => b.cap - a.cap);
   const top = sorted.slice(0, TOP_N);
   const top51 = top.reduce((t, x) => t + x.cap, 0);
@@ -104,6 +130,7 @@ export function evaluate(base, scenario, extraPending = []) {
     cutSavings,
     added,
     playersOnBooks: books.length,
+    picks,
     outsideTop51: sorted.slice(TOP_N),
     postJune1Used,
   };
@@ -130,6 +157,7 @@ export function onBooks(ev) {
   for (const p of ev.under) if (!p.cut) ids.add(p.id);
   for (const p of ev.pending) if (p.move?.type === 'resign' || p.move?.type === 'tender') ids.add(p.id);
   for (const s of ev.signed) ids.add(s.playerId ?? s.id);
+  for (const p of ev.picks ?? []) if (!p.traded) ids.add(p.id);
   return ids;
 }
 

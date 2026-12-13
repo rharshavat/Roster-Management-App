@@ -508,3 +508,16 @@ tbody tr:last-child > * { border-bottom: 0; }
 .fa-card-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .signing-item { flex-wrap: wrap; }
 .signing-item .contract-editor { flex-basis: 100%; }
+
+/* 2027 draft picks */
+.pick-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.pick-row { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.pick-row.traded { opacity: 0.55; }
+.pick-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.pick-num { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.pick-num input { width: 64px; color: var(--text); }
+.pick-cost { font-size: 13px; }
+.pick-body { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick-body input { flex: 1; min-width: 0; max-width: 280px; }
+.pick-actions { display: flex; gap: 14px; }
+.od-rookie { background: color-mix(in srgb, var(--tag-draft) 20%, transparent); color: var(--tag-draft); }

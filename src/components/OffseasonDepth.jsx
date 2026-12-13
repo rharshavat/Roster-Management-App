@@ -21,6 +21,10 @@ export default function OffseasonDepth({ roster, scenario, ev, grades, onSelect,
     const id = s.playerId ?? s.id;
     byId[id] = { ...(byId[id] ?? { id, name: s.name, position: s.position, jersey: '', external: true }), tag: 'new', badge: 'New signing', badgeKind: 'new' };
   }
+  for (const p of ev.picks ?? []) {
+    if (p.traded) continue;
+    byId[p.id] = { id: p.id, name: p.name?.trim() || `Rd ${p.round} pick #${p.overall}`, position: p.position || 'DRAFT', jersey: '', external: true, tag: 'draft', badge: 'Rookie', badgeKind: 'rookie' };
+  }
   const positionOf = (id) => byId[id]?.position ?? '';
   // Outside signings carry their PFF grade from the free-agent list.
   const chartGrades = { ...grades };
