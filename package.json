@@ -15,7 +15,8 @@
     "build:artifact": "node scripts/build-artifact.js",
     "sync:players": "node scripts/sync-players.js",
     "sync:contracts": "node scripts/sync-contracts.js",
-    "sync:market": "node scripts/sync-market.js"
+    "sync:market": "node scripts/sync-market.js",
+    "sync:prospects": "node scripts/sync-prospects.js"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

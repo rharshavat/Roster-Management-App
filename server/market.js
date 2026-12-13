@@ -278,5 +278,8 @@ export async function syncMarket(roster, offseason, { log = console.log } = {}) 
 }
 
 export async function loadMarket() {
-  try { return JSON.parse(await readFile(OUT, 'utf8')); } catch { return null; }
+  let market = null;
+  try { market = JSON.parse(await readFile(OUT, 'utf8')); } catch { return null; }
+  const { loadProspects } = await import('./prospects.js');
+  return { ...market, prospects: await loadProspects() };
 }

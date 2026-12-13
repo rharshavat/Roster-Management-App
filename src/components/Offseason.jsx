@@ -3,6 +3,7 @@ import Grade from './Grade.jsx';
 import OffseasonDepth from './OffseasonDepth.jsx';
 import FreeAgentBrowser from './FreeAgentBrowser.jsx';
 import OffseasonGrade from './OffseasonGrade.jsx';
+import ProspectPicker from './ProspectPicker.jsx';
 import * as api from '../api.js';
 import { POST_JUNE1_LIMIT, TOP_N, contractCapHit, evaluate, minimumSalary, newScenario, rookieCost, scenarioPicks, usd } from '../offseason.js';
 
@@ -118,7 +119,7 @@ export default function Offseason({ roster, grades, careers, pffPlayers, onSelec
 
       <section className="unit">
         <h2>2027 draft <small>{ev.picks.filter((p) => !p.traded).length} picks</small></h2>
-        <DraftPicks ev={ev} draft={data.market?.draft} base={data.base} scenario={scenario} updateScenario={updateScenario} />
+        <DraftPicks ev={ev} draft={data.market?.draft} prospects={data.market?.prospects} base={data.base} scenario={scenario} updateScenario={updateScenario} />
       </section>
 
       <section className="unit">
@@ -441,8 +442,10 @@ const DRAFT_POSITIONS = ['', 'QB', 'RB', 'WR', 'TE', 'OT', 'OG', 'C', 'DE', 'DT'
 
 // The Bears' 2027 picks: projected slot, rookie cost, and an optional
 // position and name so the pick fills a spot on the 2027 depth chart.
-function DraftPicks({ ev, draft, base, scenario, updateScenario }) {
+function DraftPicks({ ev, draft, prospects, base, scenario, updateScenario }) {
+  const [choosing, setChoosing] = useState(null); // pick id whose prospect list is open
   if (!draft?.rookieScale?.length) return <p className="hint">No draft data yet.</p>;
+  const takenIds = new Set(ev.picks.filter((p) => !p.traded && p.prospectId).map((p) => p.prospectId));
   const setPicks = (fn) => updateScenario((s) => ({ ...s, picks: fn(scenarioPicks(s, draft, base)) }));
   const setPick = (id, v) => setPicks((ps) => ps.map((p) => (p.id === id ? { ...p, ...v } : p)));
   const addPick = () => setPicks((ps) => {
@@ -475,8 +478,16 @@ function DraftPicks({ ev, draft, base, scenario, updateScenario }) {
                 <select value={p.position} onChange={(e) => setPick(p.id, { position: e.target.value })} aria-label={`Position for round ${p.round} pick`}>
                   {DRAFT_POSITIONS.map((x) => <option key={x} value={x}>{x || 'Best available'}</option>)}
                 </select>
-                <input value={p.name} placeholder="Prospect name (optional)" onChange={(e) => setPick(p.id, { name: e.target.value })} aria-label={`Prospect for round ${p.round} pick`} />
+                <input value={p.name} placeholder="Prospect name (optional)" onChange={(e) => setPick(p.id, { name: e.target.value, prospectId: null, school: null, prospectGrade: null, prospectSnaps: null })} aria-label={`Prospect for round ${p.round} pick`} />
+                {prospects?.players?.length > 0 && <button onClick={() => setChoosing(choosing === p.id ? null : p.id)}>{choosing === p.id ? 'Close list' : p.prospectId ? 'Change prospect' : 'Choose prospect'}</button>}
               </div>
+            )}
+            {!p.traded && p.prospectId && (
+              <p className="hint pick-prospect">{p.school}{p.prospectGrade != null ? ` · PFF college grade ${p.prospectGrade} on ${p.prospectSnaps} snaps` : ''}{p.boardRank ? ` · big board #${p.boardRank}` : ''}</p>
+            )}
+            {choosing === p.id && (
+              <ProspectPicker prospects={prospects} pick={p} takenIds={takenIds} onClose={() => setChoosing(null)}
+                onChoose={(x) => { setPick(p.id, { name: x.name, position: x.position, prospectId: x.id, school: x.school, prospectGrade: x.grade, prospectSnaps: x.snaps, boardRank: x.boardRank }); setChoosing(null); }} />
             )}
             <div className="pick-actions">
               <button className="link" onClick={() => setPick(p.id, { traded: !p.traded })}>{p.traded ? 'Get it back' : 'Trade away'}</button>

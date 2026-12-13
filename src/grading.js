@@ -139,7 +139,7 @@ export function gradeOffseason({ base, scenario, ev, roster, careers, market, pf
       cap: { space, start: ev.baselineSpace, teamCap: ev.teamCap, dead2027: ev.dead2027, dead2028: ev.dead2028, cutSavings: ev.cutSavings, added: ev.added },
       startersBefore, startersAfter, delta, unitRows, changes,
       cuts: cutPlayers, departures, resigned, deals,
-      picks: (ev.picks ?? []).map((p) => ({ round: p.round, overall: p.overall, traded: !!p.traded, name: p.name?.trim() || null, position: p.position || null, cap: p.cost?.year1 ?? null })),
+      picks: (ev.picks ?? []).map((p) => ({ round: p.round, overall: p.overall, traded: !!p.traded, name: p.name?.trim() || null, position: p.position || null, school: p.school ?? null, collegeGrade: p.prospectGrade ?? null, boardRank: p.boardRank ?? null, cap: p.cost?.year1 ?? null })),
       gaps, rosterCount: done.rosterCount,
       lightStarters, oldStarters, rookieStarters,
       ageBefore: avg(before.map((x) => ({ grade: x.age }))), ageAfter: avg(after.map((x) => ({ grade: x.age }))),
@@ -161,7 +161,7 @@ export function analystPrompt(result, { gm = 'Ryan Poles', coach = 'Ben Johnson'
   lines.push('Re-signed/tendered: ' + (f.resigned.length ? f.resigned.map((r) => `${who(r)} at ${usd(r.cap)} 2027 cap`).join('; ') : 'none'));
   lines.push('Let walk or undecided free agents: ' + (f.departures.length ? f.departures.map((d) => `${who(d)} ${d.type}${d.decided ? '' : ' (no decision)'}`).join('; ') : 'none'));
   lines.push('Outside signings and re-sign terms vs market estimate: ' + (f.deals.length ? f.deals.map((d) => `${d.name}${d.team ? ` from ${d.team}` : ''} ${d.kind}: ${d.years} yr at ${usd(d.apy)}/yr${d.estApy ? ` (estimate ${usd(d.estApy)}/yr)` : ''}`).join('; ') : 'none'));
-  lines.push('Draft: ' + f.picks.map((p) => (p.traded ? `R${p.round} traded away` : `R${p.round} #${p.overall}${p.name ? ` ${p.name}` : ''}${p.position ? ` ${p.position}` : ''}`)).join('; '));
+  lines.push('Draft: ' + f.picks.map((p) => (p.traded ? `R${p.round} traded away` : `R${p.round} #${p.overall}${p.name ? ` ${p.name}` : ''}${p.position ? ` ${p.position}` : ''}${p.school ? ` (${p.school}${p.collegeGrade != null ? `, PFF college grade ${p.collegeGrade}` : ''}${p.boardRank ? `, big board #${p.boardRank}` : ''})` : ''}`)).join('; '));
   lines.push(`Starting lineup PFF grade (2025–26) ${g(f.startersBefore)} today → ${g(f.startersAfter)} in 2027; average starter age ${g(f.ageBefore)} → ${g(f.ageAfter)}. By unit: ` + f.unitRows.map((u) => `${u.unit} ${g(u.before)} → ${g(u.after)}`).join(', '));
   lines.push('Starting-spot changes: ' + (f.changes.length ? f.changes.map((c) => `${c.slot}: ${who(c.out)} → ${who(c.in)}${c.in.rookie ? ' [rookie, grade is an expectation]' : ''}`).join('; ') : 'none'));
   lines.push('Roster gaps: ' + (f.gaps.length ? f.gaps.join(', ') : 'none') + `. Roster count ${f.rosterCount}/53.`);
