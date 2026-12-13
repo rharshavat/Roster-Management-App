@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { DepthTables, GroupedList, Legend } from './DepthChart.jsx';
 import { GROUPS, completeness, onBooks, rawDepth, scenarioDepth } from '../offseason.js';
-import { POSITIONS } from '../lib.js';
+import { POSITIONS, careerGrade } from '../lib.js';
 
 const ST_SLOT = /^(PT|PK|LS|H|KO|PR|KR)$/;
 
 // The scenario's 2027 depth chart, built like the main depth chart, plus
 // how complete the 2027 roster is. Only players on the 2027 roster appear.
-export default function OffseasonDepth({ roster, scenario, ev, grades, onSelect, updateScenario }) {
+export default function OffseasonDepth({ roster, scenario, ev, grades, prospects, externalCareers, teamMode = 'season', onSelect, updateScenario }) {
   const [editing, setEditing] = useState(false);
   const books = onBooks(ev);
   const resigned = new Set(ev.pending.filter((p) => p.move?.type === 'resign' || p.move?.type === 'tender').map((p) => p.id));
@@ -26,11 +26,32 @@ export default function OffseasonDepth({ roster, scenario, ev, grades, onSelect,
     byId[p.id] = { id: p.id, name: p.name?.trim() || `Rd ${p.round} pick #${p.overall}`, position: p.position || 'DRAFT', jersey: '', external: true, tag: 'draft', badge: 'Rookie', badgeKind: 'rookie' };
   }
   const positionOf = (id) => byId[id]?.position ?? '';
-  // Outside signings carry their PFF grade from the free-agent list.
+  // Outside signings and rookies follow the same grade switch as everyone
+  // else, from their PFF careers (college counts as "this season" for rookies).
   const chartGrades = { ...grades };
+  const externalGrade = (career, rookie, fallback, collegeAll) => {
+    if (teamMode === 'season') {
+      const row = career?.seasons.find((x) => x.league === (rookie ? 'ncaa' : 'nfl') && x.phase !== 'pre' && x.season === 2026 && x.grade != null);
+      if (row) return { grade: row.grade, snaps: row.snaps, mode: 'season', kind: rookie ? 'college' : null, label: `2026 ${rookie ? 'college ' : ''}${career.gradeLabel.toLowerCase()} (${row.teams.join('/')})` };
+      return fallback;
+    }
+    if (!career) return teamMode === 'all' && collegeAll ? { ...collegeAll, mode: 'all' } : { grade: null, snaps: null, mode: teamMode, label: 'No PFF career downloaded yet' };
+    return { ...careerGrade(career, teamMode), mode: teamMode };
+  };
   for (const s of ev.signed) {
     const id = s.playerId ?? s.id;
-    if (!grades[id] && s.grade != null) chartGrades[id] = { grade: s.grade, snaps: s.snaps ?? null, mode: 'season', label: 'PFF grade, 2025–26' };
+    if (grades[id]) continue;
+    chartGrades[id] = externalGrade(externalCareers?.[id], false, s.grade != null ? { grade: s.grade, snaps: s.snaps ?? null, mode: 'season', label: 'PFF grade, 2025–26' } : {});
+  }
+  const prospectList = prospects?.players ?? [];
+  for (const p of ev.picks ?? []) {
+    if (p.traded) continue;
+    const x = prospectList.find((q) => q.id === p.prospectId)
+      ?? (p.name?.trim() ? prospectList.find((q) => q.boardRank && q.name.toLowerCase() === p.name.trim().toLowerCase()) : null);
+    if (!x) continue;
+    chartGrades[p.id] = externalGrade(externalCareers?.[x.id], true,
+      x.grade2026 != null ? { grade: x.grade2026, snaps: x.snaps2026, mode: 'season', kind: 'college', label: `2026 PFF college grade (${x.school})` } : {},
+      x.grade != null ? { grade: x.grade, snaps: x.snaps, label: `PFF college grade 2025–26 (${x.school})` } : null);
   }
 
   const depth = scenarioDepth(roster.depthChart, scenario, ev);

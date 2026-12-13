@@ -16,7 +16,7 @@ const fromM = (text) => (text === '' || text == null ? '' : Math.round(Number(te
 
 // 2027 offseason simulator: cuts, re-signings, tenders and new signings,
 // saved as named scenarios. Never changes the real roster.
-export default function Offseason({ roster, grades, careers, pffPlayers, onSelect }) {
+export default function Offseason({ roster, grades, careers, pffPlayers, teamMode, onSelect }) {
   const [data, setData] = useState(null);
   const [doc, setDoc] = useState(null); // { scenarios, activeId }
   const [error, setError] = useState('');
@@ -120,7 +120,7 @@ export default function Offseason({ roster, grades, careers, pffPlayers, onSelec
       <CapSummary ev={ev} start={evaluate(data.base, { moves: {}, signings: [] }, extraPending, data.market?.draft)} />
       <MovesList ev={ev} byId={byId} onUndo={(id) => setMove(id, null)} onRemoveSigning={(sid) => updateScenario((s) => ({ ...s, signings: s.signings.filter((x) => x.id !== sid) }))} />
 
-      <OffseasonDepth roster={roster} scenario={scenario} ev={ev} grades={grades} onSelect={openAny} updateScenario={updateScenario} />
+      <OffseasonDepth roster={roster} scenario={scenario} ev={ev} grades={grades} prospects={data.market?.prospects} externalCareers={data.market?.externalCareers} teamMode={teamMode} onSelect={openAny} updateScenario={updateScenario} />
 
       <section className="unit">
         <h2>Under contract for 2027 <small>{data.base.underContract.length} players</small></h2>
