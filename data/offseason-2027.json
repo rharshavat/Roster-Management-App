@@ -730,5 +730,30 @@
       "age": 28,
       "accrued": 5
     }
+  ],
+  "draftPicks": [
+    {
+      "round": 1,
+      "traded": true,
+      "note": "1st-round pick traded away (per the user, 12/13/26)"
+    },
+    {
+      "round": 2
+    },
+    {
+      "round": 3
+    },
+    {
+      "round": 4
+    },
+    {
+      "round": 5
+    },
+    {
+      "round": 6
+    },
+    {
+      "round": 7
+    }
   ]
 }

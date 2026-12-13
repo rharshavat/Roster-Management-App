@@ -96,7 +96,7 @@ export default function Offseason({ roster, grades, onSelect }) {
       {saveState === 'unavailable' && <p className="msg info">Scenarios can’t be saved in this view. Open the page on claude.ai while signed in.</p>}
       {saveState === 'error' && <p className="msg error">Your last change wasn’t saved: {error} <button className="link" onClick={flush}>Try again</button></p>}
 
-      <CapSummary ev={ev} start={evaluate(data.base, { moves: {}, signings: [], picks: scenarioPicks(null, data.market?.draft) }, extraPending, data.market?.draft)} />
+      <CapSummary ev={ev} start={evaluate(data.base, { moves: {}, signings: [] }, extraPending, data.market?.draft)} />
       <MovesList ev={ev} byId={byId} onUndo={(id) => setMove(id, null)} onRemoveSigning={(sid) => updateScenario((s) => ({ ...s, signings: s.signings.filter((x) => x.id !== sid) }))} />
 
       <OffseasonDepth roster={roster} scenario={scenario} ev={ev} grades={grades} onSelect={onSelect} updateScenario={updateScenario} />
@@ -115,7 +115,7 @@ export default function Offseason({ roster, grades, onSelect }) {
 
       <section className="unit">
         <h2>2027 draft <small>{ev.picks.filter((p) => !p.traded).length} picks</small></h2>
-        <DraftPicks ev={ev} draft={data.market?.draft} scenario={scenario} updateScenario={updateScenario} />
+        <DraftPicks ev={ev} draft={data.market?.draft} base={data.base} scenario={scenario} updateScenario={updateScenario} />
       </section>
 
       <section className="unit">
@@ -438,9 +438,9 @@ const DRAFT_POSITIONS = ['', 'QB', 'RB', 'WR', 'TE', 'OT', 'OG', 'C', 'DE', 'DT'
 
 // The Bears' 2027 picks: projected slot, rookie cost, and an optional
 // position and name so the pick fills a spot on the 2027 depth chart.
-function DraftPicks({ ev, draft, scenario, updateScenario }) {
+function DraftPicks({ ev, draft, base, scenario, updateScenario }) {
   if (!draft?.rookieScale?.length) return <p className="hint">No draft data yet.</p>;
-  const setPicks = (fn) => updateScenario((s) => ({ ...s, picks: fn(scenarioPicks(s, draft)) }));
+  const setPicks = (fn) => updateScenario((s) => ({ ...s, picks: fn(scenarioPicks(s, draft, base)) }));
   const setPick = (id, v) => setPicks((ps) => ps.map((p) => (p.id === id ? { ...p, ...v } : p)));
   const addPick = () => setPicks((ps) => {
     const round = 1;
@@ -449,7 +449,7 @@ function DraftPicks({ ev, draft, scenario, updateScenario }) {
   return (
     <>
       <p className="hint">
-        Projected from the Bears’ {draft.bearsRecord} record: pick {draft.bearsSlot} in each round (playoff results and compensatory picks aren’t modeled).
+        Projected from the Bears’ {draft.bearsRecord} record: pick {draft.bearsSlot} in each round they still own (playoff results and compensatory picks aren’t modeled).
         A rookie’s 2027 cap hit comes from the 2026 rookie contract at the same slot, scaled to the 2027 cap. Edit a pick number for trades, or mark a pick traded away.
         Pick a position to put the rookie on the 2027 depth chart; prospect names are optional.
       </p>
@@ -465,7 +465,7 @@ function DraftPicks({ ev, draft, scenario, updateScenario }) {
                     setPick(p.id, { overall, round: Math.min(7, Math.ceil(overall / 32)) });
                   }} />
               </label>
-              <span className="pick-cost">{p.traded ? 'Traded away' : <>2027 cap <b>{usd(p.cost.year1)}</b> · {usd(rookieCost(draft, p.overall).total)} / 4 yrs</>}</span>
+              <span className="pick-cost">{p.traded ? (p.note || 'Traded away') : <>2027 cap <b>{usd(p.cost.year1)}</b> · {usd(rookieCost(draft, p.overall).total)} / 4 yrs</>}</span>
             </div>
             {!p.traded && (
               <div className="pick-body">

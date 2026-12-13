@@ -521,3 +521,22 @@ tbody tr:last-child > * { border-bottom: 0; }
 .pick-body input { flex: 1; min-width: 0; max-width: 280px; }
 .pick-actions { display: flex; gap: 14px; }
 .od-rookie { background: color-mix(in srgb, var(--tag-draft) 20%, transparent); color: var(--tag-draft); }
+
+/* Drag-and-drop depth chart editing */
+.depth-table.editing .drop-cell { min-width: 0; padding: 6px 8px; transition: background 0.12s; }
+.depth-table.editing .drop-cell.over { background: color-mix(in srgb, var(--orange) 14%, transparent); }
+.drop-list { display: flex; flex-wrap: wrap; gap: 6px; min-height: 34px; align-items: center; }
+.drop-empty { font-size: 12px; color: var(--muted); border: 1px dashed var(--border); border-radius: 6px; padding: 6px 10px; }
+.drag-item {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 2px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  cursor: grab; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.drag-item:active { cursor: grabbing; }
+.drag-item.dragging { opacity: 0.35; }
+.drag-order { font-size: 11px; font-weight: 800; color: var(--muted); min-width: 14px; text-align: center; }
+.drag-grip { color: var(--muted); font-size: 14px; line-height: 1; }
+.drag-ghost { display: inline-flex; background: var(--surface); border: 1px solid var(--orange); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); padding: 2px 4px; cursor: grabbing; }
+.chip-remove { padding: 0 6px; font-size: 11px; line-height: 20px; margin-left: 2px; }
+.add-cell { width: 1%; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .drag-item { transition: none !important; } }

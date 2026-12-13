@@ -46,11 +46,16 @@ export function newScenario(name = 'New scenario') {
 
 // Everything the page shows for one scenario.
 // The Bears' 2027 picks: the scenario's own list once edited, otherwise
-// one pick per round at the projected slot.
-export function scenarioPicks(scenario, draft) {
+// the picks they own (data/offseason-2027.json draftPicks; one per round if
+// that's missing) at the projected slot in each round.
+export function scenarioPicks(scenario, draft, base) {
   if (scenario?.picks) return scenario.picks;
   const slot = draft?.bearsSlot ?? 16;
-  return [1, 2, 3, 4, 5, 6, 7].map((round) => ({ id: `pick-r${round}`, round, overall: (round - 1) * 32 + slot, position: '', name: '', traded: false }));
+  const owned = base?.draftPicks ?? [1, 2, 3, 4, 5, 6, 7].map((round) => ({ round }));
+  return owned.map((p, i) => ({
+    id: `pick-r${p.round}${i ? `-${i}` : ''}`, round: p.round, overall: p.overall ?? (p.round - 1) * 32 + slot,
+    position: '', name: '', traded: !!p.traded, note: p.note ?? '',
+  }));
 }
 
 export function rookieCost(draft, overall) {
@@ -100,7 +105,7 @@ export function evaluate(base, scenario, extraPending = [], draft = null) {
   });
 
   // Draft picks the Bears still own: rookie first-year cap hits by slot.
-  const picks = scenarioPicks(scenario, draft).map((p) => {
+  const picks = scenarioPicks(scenario, draft, base).map((p) => {
     if (p.traded) return { ...p, cost: null };
     const cost = rookieCost(draft, p.overall);
     books.push({ id: p.id, name: pickLabel(p), cap: cost.year1, kind: 'rookie' });

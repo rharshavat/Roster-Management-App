@@ -39,18 +39,22 @@ export default function OffseasonDepth({ roster, scenario, ev, grades, onSelect,
   // Edits write the scenario's own copy of the chart. Players hidden right
   // now (cut, or a free agent not re-signed) keep their place in it, so
   // undoing that move brings them back to their spot.
-  const setSlot = (unit, idx, visible) => updateScenario((s) => {
+  const setSlots = (changes) => updateScenario((s) => {
     const raw = rawDepth(roster.depthChart, s);
-    const shown = new Set(depth[unit][idx].players);
-    const merged = [];
-    let next = 0;
-    for (const id of raw[unit][idx].players) {
-      if (!shown.has(id) && !visible.includes(id)) merged.push(id);
-      else if (next < visible.length) merged.push(visible[next++]);
+    for (const { unit, idx, players: visible } of changes) {
+      const shown = new Set(depth[unit][idx].players);
+      const merged = [];
+      let next = 0;
+      for (const id of raw[unit][idx].players) {
+        if (!shown.has(id) && !visible.includes(id)) merged.push(id);
+        else if (next < visible.length) merged.push(visible[next++]);
+      }
+      while (next < visible.length) merged.push(visible[next++]);
+      raw[unit] = raw[unit].map((x, i) => (i === idx ? { ...x, players: merged } : x));
     }
-    while (next < visible.length) merged.push(visible[next++]);
-    return { ...s, depthChart: { ...raw, [unit]: raw[unit].map((x, i) => (i === idx ? { ...x, players: merged } : x)) } };
+    return { ...s, depthChart: raw };
   });
+  const setSlot = (unit, idx, players) => setSlots([{ unit, idx, players }]);
 
   const groupOf = (pos) => GROUPS.find((g) => g.positions.includes(pos))?.key;
   const renderAdd = (unit, idx, slot) => {
@@ -115,7 +119,7 @@ export default function OffseasonDepth({ roster, scenario, ev, grades, onSelect,
 
       <DepthTables
         depthChart={depth} schemes={roster.schemes} byId={byId} grades={chartGrades}
-        editing={editing} onSelect={onSelect} onSlot={setSlot} renderAdd={renderAdd}
+        editing={editing} onSelect={onSelect} onSlots={setSlots} renderAdd={renderAdd}
       />
 
       <section className="unit">
