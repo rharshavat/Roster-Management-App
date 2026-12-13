@@ -118,13 +118,24 @@ export function gradeOffseason({ base, scenario, ev, roster, careers, market, pf
   cap = clamp(cap);
   const groupShort = done.groups.reduce((t, g) => t + g.short, 0);
   const complete = clamp(100 - done.emptyStarters.length * 12 - (qbCount < 2 ? 15 : 0) - (ls ? 0 : 8) - groupShort * 3 - Math.max(0, 53 - done.rosterCount) * 1.5);
-  const value = clamp(80 - overpay / 1e6 * 1.5 + underpay / 1e6 * 0.5);
+  const prospectList = market?.prospects?.players ?? [];
+  const prospectOf = (p) => prospectList.find((x) => x.id === p.prospectId) ?? (p.name ? prospectList.find((x) => x.boardRank && x.name.toLowerCase() === p.name.trim().toLowerCase()) : null);
+  // Draft value: where each pick's prospect sits on the big board vs. the pick number.
+  const drafted = (ev.picks ?? []).filter((p) => !p.traded).map((p) => ({ p, x: prospectOf(p) })).filter(({ x }) => x?.boardRank);
+  const reaches = drafted.filter(({ p, x }) => x.boardRank > p.overall * 1.5);
+  const steals = drafted.filter(({ p, x }) => x.boardRank < p.overall * 0.8);
+  const draftAdj = steals.length * 3 - reaches.reduce((t, { p, x }) => t + Math.min(12, (x.boardRank / p.overall - 1.5) * 6), 0);
+  const value = clamp(80 - overpay / 1e6 * 1.5 + underpay / 1e6 * 0.5 + draftAdj);
+  const draftNote = [
+    reaches.length && `reach${reaches.length > 1 ? 'es' : ''}: ${reaches.map(({ p, x }) => `${x.name} (board #${x.boardRank}) at #${p.overall}`).join(', ')}`,
+    steals.length && `value: ${steals.map(({ p, x }) => `${x.name} (board #${x.boardRank}) at #${p.overall}`).join(', ')}`,
+  ].filter(Boolean).join('; ');
   const risk = clamp(90 - lightStarters.length * 6 - oldStarters.length * 4 - rookieStarters.length * 3);
   const parts = [
     { key: 'quality', label: 'Starting lineup', weight: 0.4, score: quality, note: startersBefore != null ? `Starters’ PFF grade ${round1(startersBefore)} → ${round1(startersAfter)} (2025–26, snap-weighted)` : '' },
     { key: 'cap', label: 'Cap health', weight: 0.2, score: cap, note: `${usd(space)} cap space; ${usd(ev.dead2027)} dead money in 2027, ${usd(ev.dead2028)} in 2028` },
     { key: 'complete', label: 'Roster completeness', weight: 0.2, score: complete, note: gaps.length ? gaps.slice(0, 5).join(', ') : `${done.rosterCount}/53, every starting spot filled` },
-    { key: 'value', label: 'Contract value', weight: 0.1, score: value, note: priced.length ? `${usd(overpay)} a year over estimates, ${usd(underpay)} under` : 'No deals with a market estimate' },
+    { key: 'value', label: 'Contracts & draft value', weight: 0.1, score: value, note: [priced.length ? `${usd(overpay)} a year over contract estimates, ${usd(underpay)} under` : 'No deals with a market estimate', draftNote].filter(Boolean).join('; ') },
     { key: 'risk', label: 'Risk', weight: 0.1, score: risk, note: [lightStarters.length && `${lightStarters.length} starter(s) under 300 snaps`, oldStarters.length && `${oldStarters.length} starter(s) 33+`, rookieStarters.length && `${rookieStarters.length} rookie starter(s)`].filter(Boolean).join(', ') || 'Proven, prime-age starters' },
   ].map((p) => ({ ...p, score: Math.round(p.score), letter: letterFor(p.score) }));
   const score = Math.round(parts.reduce((t, p) => t + p.score * p.weight, 0));
@@ -139,7 +150,10 @@ export function gradeOffseason({ base, scenario, ev, roster, careers, market, pf
       cap: { space, start: ev.baselineSpace, teamCap: ev.teamCap, dead2027: ev.dead2027, dead2028: ev.dead2028, cutSavings: ev.cutSavings, added: ev.added },
       startersBefore, startersAfter, delta, unitRows, changes,
       cuts: cutPlayers, departures, resigned, deals,
-      picks: (ev.picks ?? []).map((p) => ({ round: p.round, overall: p.overall, traded: !!p.traded, name: p.name?.trim() || null, position: p.position || null, school: p.school ?? null, collegeGrade: p.prospectGrade ?? null, boardRank: p.boardRank ?? null, cap: p.cost?.year1 ?? null })),
+      picks: (ev.picks ?? []).map((p) => {
+        const x = prospectOf(p);
+        return { round: p.round, overall: p.overall, traded: !!p.traded, name: p.name?.trim() || null, position: p.position || x?.position || null, school: x?.school ?? p.school ?? null, collegeGrade: x?.grade ?? p.prospectGrade ?? null, boardRank: x?.boardRank ?? p.boardRank ?? null, cap: p.cost?.year1 ?? null };
+      }),
       gaps, rosterCount: done.rosterCount,
       lightStarters, oldStarters, rookieStarters,
       ageBefore: avg(before.map((x) => ({ grade: x.age }))), ageAfter: avg(after.map((x) => ({ grade: x.age }))),

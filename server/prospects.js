@@ -16,6 +16,20 @@ const LAST_ELIGIBLE = DRAFT_YEAR + 2;
 const MIN_SNAPS = 300; // 2025–26 college snaps to be listed without a board rank
 const KEEP = 1200;
 const POS = { HB: 'RB', FB: 'RB', T: 'OT', G: 'OG', ED: 'DE', DI: 'DT' };
+const BOARD_POS = { EDGE: 'DE', G: 'OG', OL: 'OG', IOL: 'OG', DL: 'DT', IDL: 'DT', HB: 'RB', OLB: 'LB', ILB: 'LB', FS: 'S', SS: 'S', DB: 'CB' };
+const snapsOf = (p) => Object.values(p.seasons).reduce((t, s) => t + s.snaps, 0);
+
+// How well a board school ("San Diego State") fits a PFF team ("S DIEGO ST").
+const SCHOOL_WORDS = { STATE: 'ST', SAINT: 'ST', UNIVERSITY: '', OF: '', THE: '', NORTH: 'N', SOUTH: 'S', EAST: 'E', WEST: 'W', NORTHERN: 'N', SOUTHERN: 'SO', CENTRAL: 'C' };
+const schoolTokens = (x) => String(x ?? '').toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(Boolean).map((w) => SCHOOL_WORDS[w] ?? w).filter(Boolean);
+function schoolScore(a, b) {
+  const ta = schoolTokens(a);
+  const tb = schoolTokens(b);
+  if (!ta.length || !tb.length) return 0;
+  let hits = 0;
+  for (const w of ta) if (tb.some((v) => v === w || (w.length > 3 && v.length > 2 && (w.startsWith(v) || v.startsWith(w))))) hits++;
+  return hits / Math.max(ta.length, tb.length);
+}
 
 async function facet(report, season, log) {
   const file = path.join(CACHE_DIR, `ncaa-${report.replace('/', '-')}-${season}.json`);
@@ -59,17 +73,34 @@ export async function syncProspects({ log = console.log, refresh = false } = {})
   }
   let board = null;
   try { board = JSON.parse(await readFile(BOARD, 'utf8')); } catch {}
-  const boardRank = new Map((board?.players ?? []).map((b) => [normalizeName(b.name), b]));
+
+  // Match each board player to a PFF college player: same name, and the
+  // school that fits best when several players share a name.
+  const byName = new Map();
+  for (const p of by.values()) {
+    const k = normalizeName(p.name);
+    if (!byName.has(k)) byName.set(k, []);
+    byName.get(k).push(p);
+  }
+  const matchOf = new Map(); // PFF id → board entry
+  const unmatched = [];
+  for (const b of board?.players ?? []) {
+    const cands = (byName.get(normalizeName(b.name)) ?? []).filter((p) => !matchOf.has(p.id));
+    const scored = cands.map((p) => ({ p, s: schoolScore(b.school, p.school) })).sort((x, y) => y.s - x.s || snapsOf(y.p) - snapsOf(x.p));
+    const best = scored[0];
+    if (best && (best.s > 0 || cands.length === 1)) matchOf.set(best.p.id, b); else unmatched.push(b);
+  }
 
   const list = [];
   for (const p of by.values()) {
-    if (!p.eligible || p.eligible < DRAFT_YEAR || p.eligible > LAST_ELIGIBLE) continue;
+    const b = matchOf.get(p.id);
+    if (!b && (!p.eligible || p.eligible < DRAFT_YEAR || p.eligible > LAST_ELIGIBLE)) continue;
     const rows = Object.values(p.seasons);
     const snaps = rows.reduce((t, s) => t + s.snaps, 0);
-    const b = boardRank.get(normalizeName(p.name));
     if (snaps < MIN_SNAPS && !b) continue;
     list.push({
-      id: `pr-${p.id}`, pffId: p.id, name: p.name, position: p.position, school: p.school,
+      id: `pr-${p.id}`, pffId: p.id, name: p.name,
+      position: b ? (BOARD_POS[b.position] ?? b.position) : p.position, pffPosition: p.position, school: b?.school ?? p.school,
       grade: Math.round((rows.reduce((t, s) => t + s.grade * s.snaps, 0) / snaps) * 10) / 10, snaps,
       grade2026: p.seasons[2026]?.grade ?? null, snaps2026: p.seasons[2026]?.snaps ?? 0,
       finalYear: p.eligible === DRAFT_YEAR,
@@ -79,10 +110,14 @@ export async function syncProspects({ log = console.log, refresh = false } = {})
   list.sort((a, b) => b.grade - a.grade);
   list.forEach((p, i) => { p.gradeRank = i + 1; });
   const players = list.filter((p) => p.boardRank != null || p.gradeRank <= KEEP);
+  // Board players PFF has no college grades for still get listed.
+  for (const b of unmatched) {
+    players.push({ id: `bb-${b.rank}`, pffId: null, name: b.name, position: BOARD_POS[b.position] ?? b.position, school: b.school, grade: null, snaps: 0, grade2026: null, snaps2026: 0, finalYear: null, boardRank: b.rank });
+  }
   const doc = {
     builtAt: new Date().toISOString(),
     draftYear: DRAFT_YEAR,
-    board: board ? { source: board.source, published: board.published ?? null, count: board.players.length, matched: players.filter((p) => p.boardRank != null).length } : null,
+    board: board ? { source: board.source, published: board.published ?? null, count: board.players.length, matched: players.filter((p) => p.boardRank != null && p.pffId).length, url: board.url ?? null } : null,
     players,
   };
   await writeFile(OUT, JSON.stringify(doc));

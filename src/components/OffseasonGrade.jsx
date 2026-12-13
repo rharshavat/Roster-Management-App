@@ -132,7 +132,7 @@ export default function OffseasonGrade({ base, scenario, ev, roster, careers, ma
                   <ul>{n.to_raise_the_grade.map((t, i) => <li key={i}>{String(t)}</li>)}</ul>
                 </div>
               )}
-              <p className="hint">The letter grade comes from a fixed scorecard, so attempts are comparable: starting lineup 40% (PFF grades 2025–26, rookies counted at a typical grade for their round), cap health 20%, roster completeness 20%, contract value vs. market estimates 10%, risk 10%.{report.by === 'claude' ? ' The write-up is by Claude and can get things wrong.' : ''}</p>
+              <p className="hint">The letter grade comes from a fixed scorecard, so attempts are comparable: starting lineup 40% (PFF grades 2025–26, rookies counted at a typical grade for their round), cap health 20%, roster completeness 20%, contracts vs. market estimates and draft picks vs. the big board 10%, risk 10%.{report.by === 'claude' ? ' The write-up is by Claude and can get things wrong.' : ''}</p>
             </>
           )}
         </>

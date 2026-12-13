@@ -445,7 +445,11 @@ const DRAFT_POSITIONS = ['', 'QB', 'RB', 'WR', 'TE', 'OT', 'OG', 'C', 'DE', 'DT'
 function DraftPicks({ ev, draft, prospects, base, scenario, updateScenario }) {
   const [choosing, setChoosing] = useState(null); // pick id whose prospect list is open
   if (!draft?.rookieScale?.length) return <p className="hint">No draft data yet.</p>;
-  const takenIds = new Set(ev.picks.filter((p) => !p.traded && p.prospectId).map((p) => p.prospectId));
+  // A pick's prospect: the one chosen from the list, or one whose name matches what was typed.
+  const prospectById = new Map((prospects?.players ?? []).map((x) => [x.id, x]));
+  const prospectByName = new Map((prospects?.players ?? []).filter((x) => x.boardRank).map((x) => [x.name.toLowerCase(), x]));
+  const linked = (p) => prospectById.get(p.prospectId) ?? (p.name ? prospectByName.get(p.name.trim().toLowerCase()) : null) ?? null;
+  const takenIds = new Set(ev.picks.filter((p) => !p.traded).map((p) => linked(p)?.id).filter(Boolean));
   const setPicks = (fn) => updateScenario((s) => ({ ...s, picks: fn(scenarioPicks(s, draft, base)) }));
   const setPick = (id, v) => setPicks((ps) => ps.map((p) => (p.id === id ? { ...p, ...v } : p)));
   const addPick = () => setPicks((ps) => {
@@ -482,9 +486,10 @@ function DraftPicks({ ev, draft, prospects, base, scenario, updateScenario }) {
                 {prospects?.players?.length > 0 && <button onClick={() => setChoosing(choosing === p.id ? null : p.id)}>{choosing === p.id ? 'Close list' : p.prospectId ? 'Change prospect' : 'Choose prospect'}</button>}
               </div>
             )}
-            {!p.traded && p.prospectId && (
-              <p className="hint pick-prospect">{p.school}{p.prospectGrade != null ? ` · PFF college grade ${p.prospectGrade} on ${p.prospectSnaps} snaps` : ''}{p.boardRank ? ` · big board #${p.boardRank}` : ''}</p>
-            )}
+            {!p.traded && linked(p) && (() => {
+              const x = linked(p);
+              return <p className="hint pick-prospect">{x.boardRank ? <b>Big board #{x.boardRank}</b> : null}{x.boardRank ? ' · ' : ''}{x.position} · {x.school}{x.grade != null ? ` · PFF college grade ${x.grade} on ${x.snaps} snaps` : ''}</p>;
+            })()}
             {choosing === p.id && (
               <ProspectPicker prospects={prospects} pick={p} takenIds={takenIds} onClose={() => setChoosing(null)}
                 onChoose={(x) => { setPick(p.id, { name: x.name, position: x.position, prospectId: x.id, school: x.school, prospectGrade: x.grade, prospectSnaps: x.snaps, boardRank: x.boardRank }); setChoosing(null); }} />

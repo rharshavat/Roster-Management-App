@@ -11,20 +11,21 @@ export default function ProspectPicker({ prospects, pick, takenIds, onChoose, on
   const [q, setQ] = useState('');
   const [sort, setSort] = useState(hasBoard ? 'board' : 'grade');
   const [minSnaps, setMinSnaps] = useState(400);
+  const [boardOnly, setBoardOnly] = useState(hasBoard);
   const [shown, setShown] = useState(PAGE);
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const list = (prospects?.players ?? []).filter((p) => (pos === 'All' || p.position === pos)
       && (!needle || p.name.toLowerCase().includes(needle) || p.school.toLowerCase().includes(needle))
-      && (p.boardRank != null || p.snaps >= minSnaps));
+      && (boardOnly ? p.boardRank != null : (p.boardRank != null || p.snaps >= minSnaps)));
     const by = {
       board: (a, b) => (a.boardRank ?? 1e9) - (b.boardRank ?? 1e9) || b.grade - a.grade,
       grade: (a, b) => b.grade - a.grade,
       grade2026: (a, b) => (b.grade2026 ?? 0) - (a.grade2026 ?? 0),
     }[sort];
     return list.sort(by);
-  }, [prospects, pos, q, sort, minSnaps]);
+  }, [prospects, pos, q, sort, minSnaps, boardOnly]);
 
   return (
     <div className="prospect-picker">
@@ -34,7 +35,7 @@ export default function ProspectPicker({ prospects, pick, takenIds, onChoose, on
       </div>
       <p className="hint">
         {hasBoard
-          ? <>Big board: {prospects.board.source}{prospects.board.published ? ` (${prospects.board.published})` : ''}. </>
+          ? <>Ranked by the {prospects.board.source} big board{prospects.board.published ? ` (updated ${prospects.board.published})` : ''}. The grade is PFF’s college grade over 2025–26. Players ranked well above this pick are flagged as likely gone. </>
           : <>No big board loaded, so prospects are sorted by PFF college grade (2025–26, snap-weighted). That’s a production measure, not a scouting ranking: small-school players grade high against weaker opponents. </>}
         Includes underclassmen who could declare early.
       </p>
@@ -48,14 +49,19 @@ export default function ProspectPicker({ prospects, pick, takenIds, onChoose, on
           <option value="grade">PFF grade 2025–26</option>
           <option value="grade2026">PFF grade 2026</option>
         </select>
-        <select value={minSnaps} onChange={(e) => setMinSnaps(Number(e.target.value))} aria-label="Minimum snaps">
-          {[0, 400, 800].map((n) => <option key={n} value={n}>{n ? `${n}+ snaps` : 'Any snaps'}</option>)}
-        </select>
+        {hasBoard && (
+          <label className="check"><input type="checkbox" checked={boardOnly} onChange={(e) => { setBoardOnly(e.target.checked); setShown(PAGE); }} /> Big board only</label>
+        )}
+        {!boardOnly && (
+          <select value={minSnaps} onChange={(e) => setMinSnaps(Number(e.target.value))} aria-label="Minimum snaps">
+            {[0, 400, 800].map((n) => <option key={n} value={n}>{n ? `${n}+ snaps` : 'Any snaps'}</option>)}
+          </select>
+        )}
       </div>
       <ul className="prospect-list">
         {rows.slice(0, shown).map((p) => {
           const taken = takenIds.has(p.id);
-          const likelyGone = hasBoard && p.boardRank != null && p.boardRank < pick.overall * 0.6;
+          const likelyGone = hasBoard && p.boardRank != null && p.boardRank < pick.overall * 0.75;
           return (
             <li key={p.id} className={taken ? 'taken' : ''}>
               <span className="prospect-rank">{hasBoard ? (p.boardRank ? `#${p.boardRank}` : '—') : ''}</span>
