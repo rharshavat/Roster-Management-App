@@ -12,7 +12,7 @@
   },
   "source": {
     "name": "Ourlads",
-    "transcribedAt": "2026-11-12",
+    "transcribedAt": "2026-12-13",
     "note": "Hand-maintained; edit in the app."
   },
   "schemes": {
@@ -232,7 +232,7 @@
       "status": "active",
       "acquisition": "25/1",
       "tag": null,
-      "availability": null,
+      "availability": "O",
       "marker": null,
       "pffId": null,
       "notes": ""
@@ -323,7 +323,7 @@
       "status": "active",
       "acquisition": "25/7",
       "tag": null,
-      "availability": "O",
+      "availability": null,
       "marker": null,
       "pffId": null,
       "notes": ""
@@ -567,11 +567,11 @@
       "name": "Josh Blackwell",
       "jersey": "39",
       "position": "CB",
-      "status": "active",
+      "status": "injured_reserve",
       "acquisition": "W/Phi",
       "tag": null,
-      "availability": null,
-      "marker": null,
+      "availability": "IR",
+      "marker": "^",
       "pffId": null,
       "notes": ""
     },
@@ -635,19 +635,6 @@
       "status": "active",
       "acquisition": "26/4",
       "tag": "draft",
-      "availability": "O",
-      "marker": null,
-      "pffId": null,
-      "notes": ""
-    },
-    {
-      "id": "tyrique-stevenson-sr",
-      "name": "Tyrique Stevenson Sr.",
-      "jersey": "29",
-      "position": "CB",
-      "status": "active",
-      "acquisition": "23/2",
-      "tag": null,
       "availability": null,
       "marker": null,
       "pffId": null,
@@ -775,13 +762,13 @@
       "name": "Caden Barnett",
       "jersey": "76",
       "position": "OG",
-      "status": "practice_squad",
+      "status": "injured_reserve",
       "acquisition": "CF26",
       "tag": "udfa",
-      "availability": null,
-      "marker": null,
+      "availability": "IR",
+      "marker": "^",
       "pffId": null,
-      "notes": ""
+      "notes": "Practice squad injured reserve (Ourlads: PS/IR)."
     },
     {
       "id": "qadir-ismail",
@@ -797,24 +784,11 @@
       "notes": ""
     },
     {
-      "id": "miller-moss",
-      "name": "Miller Moss",
-      "jersey": "16",
-      "position": "QB",
-      "status": "practice_squad",
-      "acquisition": "CF26",
-      "tag": "udfa",
-      "availability": null,
-      "marker": null,
-      "pffId": null,
-      "notes": ""
-    },
-    {
       "id": "salvon-ahmed",
       "name": "Salvon Ahmed",
       "jersey": "36",
       "position": "RB",
-      "status": "practice_squad",
+      "status": "active",
       "acquisition": "U/Ind",
       "tag": "new",
       "availability": null,
@@ -892,19 +866,6 @@
       "name": "Josh Butler",
       "jersey": "26",
       "position": "CB",
-      "status": "practice_squad",
-      "acquisition": "SF26",
-      "tag": "new",
-      "availability": null,
-      "marker": null,
-      "pffId": null,
-      "notes": ""
-    },
-    {
-      "id": "keidron-smith",
-      "name": "Keidron Smith",
-      "jersey": "33",
-      "position": "S",
       "status": "practice_squad",
       "acquisition": "SF26",
       "tag": "new",
@@ -1002,7 +963,7 @@
       "availability": "IR",
       "marker": "^",
       "pffId": null,
-      "notes": ""
+      "notes": "Designated for return from IR (Ourlads: DFR)."
     },
     {
       "id": "cole-kmet",
@@ -1198,6 +1159,71 @@
       "marker": null,
       "pffId": 41817,
       "notes": "Reported Bears interest 11/11/26 (NFL Rumors); history with secondary coach Al Harris in Dallas. Last team in PFF: SEA."
+    },
+    {
+      "id": "isaac-yiadom",
+      "name": "Isaac Yiadom",
+      "jersey": "16",
+      "position": "CB",
+      "status": "active",
+      "acquisition": "W/Was",
+      "tag": "new",
+      "availability": null,
+      "marker": null,
+      "pffId": null,
+      "notes": ""
+    },
+    {
+      "id": "cj-hanson",
+      "name": "C.J. Hanson",
+      "jersey": "69",
+      "position": "C",
+      "status": "practice_squad",
+      "acquisition": "SF26",
+      "tag": "new",
+      "availability": null,
+      "marker": null,
+      "pffId": null,
+      "notes": ""
+    },
+    {
+      "id": "dameon-pierce",
+      "name": "Dameon Pierce",
+      "jersey": "33",
+      "position": "RB",
+      "status": "practice_squad",
+      "acquisition": "SF26",
+      "tag": "new",
+      "availability": null,
+      "marker": null,
+      "pffId": null,
+      "notes": ""
+    },
+    {
+      "id": "jamree-kromah",
+      "name": "Jamree Kromah",
+      "jersey": "59",
+      "position": "ED",
+      "status": "practice_squad",
+      "acquisition": "SF26",
+      "tag": "new",
+      "availability": null,
+      "marker": null,
+      "pffId": null,
+      "notes": ""
+    },
+    {
+      "id": "marlen-sewell",
+      "name": "Marlen Sewell",
+      "jersey": "27",
+      "position": "S",
+      "status": "practice_squad",
+      "acquisition": "SF26",
+      "tag": "udfa",
+      "availability": null,
+      "marker": null,
+      "pffId": null,
+      "notes": ""
     }
   ],
   "depthChart": {
@@ -1205,21 +1231,21 @@
       {
         "slot": "LWR",
         "players": [
-          "rome-odunze",
-          "jahdae-walker"
+          "rome-odunze"
         ]
       },
       {
         "slot": "RWR",
         "players": [
-          "luther-burden-iii"
+          "luther-burden-iii",
+          "zavion-thomas"
         ]
       },
       {
         "slot": "SWR",
         "players": [
           "kalif-raymond",
-          "zavion-thomas"
+          "jahdae-walker"
         ]
       },
       {
@@ -1277,6 +1303,7 @@
         "players": [
           "dandre-swift",
           "kyle-monangai",
+          "salvon-ahmed",
           "roschon-johnson"
         ]
       }
@@ -1331,8 +1358,7 @@
       {
         "slot": "LCB",
         "players": [
-          "jaylon-johnson",
-          "josh-blackwell"
+          "jaylon-johnson"
         ]
       },
       {
@@ -1353,7 +1379,7 @@
         "slot": "RCB",
         "players": [
           "malik-muhammad-ii",
-          "tyrique-stevenson-sr"
+          "isaac-yiadom"
         ]
       },
       {
@@ -1406,7 +1432,7 @@
         "slot": "KR",
         "players": [
           "zavion-thomas",
-          "josh-blackwell"
+          "roschon-johnson"
         ]
       }
     ]
