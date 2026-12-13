@@ -119,3 +119,81 @@ export function usd(n, { exact = false } = {}) {
   if (a >= 1e3) return `${sign}$${Math.round(a / 1e3)}K`;
   return `${sign}$${a}`;
 }
+
+// ---- 2027 depth chart ----
+
+// Who is on the 2027 roster in a scenario: players still under contract,
+// re-signed or tendered free agents, and new signings (by roster id when
+// the signing is one of our free-agent targets).
+export function onBooks(ev) {
+  const ids = new Set();
+  for (const p of ev.under) if (!p.cut) ids.add(p.id);
+  for (const p of ev.pending) if (p.move?.type === 'resign' || p.move?.type === 'tender') ids.add(p.id);
+  for (const s of ev.signed) ids.add(s.playerId ?? s.id);
+  return ids;
+}
+
+// Free agents with no decision yet: shown on the chart, but not counted.
+export function undecided(ev) {
+  return new Set(ev.pending.filter((p) => !p.move).map((p) => p.id));
+}
+
+// The scenario's saved chart, including players currently hidden (cut,
+// walked), so undoing a move puts them back in their spot.
+export function rawDepth(baseDepth, scenario) {
+  const src = scenario.depthChart ?? baseDepth;
+  return Object.fromEntries(Object.entries(src).map(([unit, slots]) => [unit, slots.map((s) => ({ slot: s.slot, players: [...s.players] }))]));
+}
+
+// The scenario's depth chart: its own edits if it has any, otherwise the
+// current chart. Players who are gone (cut, walked) are dropped either way.
+export function scenarioDepth(baseDepth, scenario, ev) {
+  const books = onBooks(ev);
+  const open = undecided(ev);
+  const src = scenario.depthChart ?? Object.fromEntries(
+    Object.entries(baseDepth).map(([unit, slots]) => [unit, slots.map((s) => ({ slot: s.slot, players: [...s.players] }))]),
+  );
+  const out = {};
+  for (const [unit, slots] of Object.entries(src)) {
+    out[unit] = slots.map((s) => ({ slot: s.slot, players: s.players.filter((id) => books.has(id) || open.has(id)) }));
+  }
+  return out;
+}
+
+// Typical 53-man roster by position group (minimums worth flagging).
+export const GROUPS = [
+  { key: 'QB', label: 'QB', positions: ['QB'], target: 3 },
+  { key: 'RB', label: 'RB', positions: ['RB', 'HB', 'FB'], target: 4 },
+  { key: 'WR', label: 'WR', positions: ['WR'], target: 6 },
+  { key: 'TE', label: 'TE', positions: ['TE'], target: 3 },
+  { key: 'OL', label: 'OL', positions: ['OT', 'OG', 'C', 'T', 'G'], target: 9 },
+  { key: 'EDGE', label: 'Edge', positions: ['DE', 'ED'], target: 5 },
+  { key: 'DT', label: 'DT', positions: ['DT', 'DI'], target: 4 },
+  { key: 'LB', label: 'LB', positions: ['LB'], target: 5 },
+  { key: 'CB', label: 'CB', positions: ['CB'], target: 6 },
+  { key: 'S', label: 'S', positions: ['S'], target: 4 },
+  { key: 'ST', label: 'K / P / LS', positions: ['K', 'P', 'LS'], target: 3 },
+];
+
+export function completeness(depth, ev, positionOf) {
+  const books = onBooks(ev);
+  const open = undecided(ev);
+  const starters = [];
+  for (const unit of ['offense', 'defense']) {
+    for (const s of depth[unit] ?? []) {
+      const first = s.players.find((id) => books.has(id));
+      starters.push({ unit, slot: s.slot, filled: !!first, pendingOnly: !first && s.players.some((id) => open.has(id)) });
+    }
+  }
+  const groups = GROUPS.map((g) => {
+    const count = [...books].filter((id) => g.positions.includes(positionOf(id))).length;
+    return { ...g, count, short: Math.max(0, g.target - count) };
+  });
+  return {
+    rosterCount: books.size,
+    startersFilled: starters.filter((s) => s.filled).length,
+    startersTotal: starters.length,
+    emptyStarters: starters.filter((s) => !s.filled),
+    groups,
+  };
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Grade from './Grade.jsx';
+import OffseasonDepth from './OffseasonDepth.jsx';
 import * as api from '../api.js';
 import { POST_JUNE1_LIMIT, TOP_N, contractCapHit, evaluate, minimumSalary, newScenario, usd } from '../offseason.js';
 
@@ -96,6 +97,8 @@ export default function Offseason({ roster, grades, onSelect }) {
 
       <CapSummary ev={ev} />
       <MovesList ev={ev} byId={byId} onUndo={(id) => setMove(id, null)} onRemoveSigning={(sid) => updateScenario((s) => ({ ...s, signings: s.signings.filter((x) => x.id !== sid) }))} />
+
+      <OffseasonDepth roster={roster} scenario={scenario} ev={ev} grades={grades} onSelect={onSelect} updateScenario={updateScenario} />
 
       <section className="unit">
         <h2>Under contract for 2027 <small>{data.base.underContract.length} players</small></h2>

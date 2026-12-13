@@ -54,6 +54,7 @@ The **2027 offseason** tab plays out the offseason without touching the real ros
 - **Cuts**: pre–June 1 uses OverTheCap's dead money; post–June 1 keeps this year's prorated bonus and guaranteed pay in 2027 and moves the rest to 2028.
 - **Re-sign / tender / let walk** pending free agents, and **add signings** (free-agent targets or anyone). A new deal's 2027 cap hit is its signing bonus prorated over up to five years plus an even share of the rest. Only the top 51 cap hits count.
 - **Contract estimates** (`npm run sync:market`): for each pending free agent, the closest comparable veteran contracts signed 2024–26 at the same PFF position, matched on the season-before PFF grade, snaps and age (PFF league-wide leaderboards + nflverse contracts), scaled to a ≈$330M 2027 cap. Each estimate shows its comparables.
+- **2027 depth chart and roster completeness**: each scenario has its own depth chart, starting from today's. Cut players and free agents who walk drop off; undecided free agents show as "FA?"; place new signings with Edit. Above it: players on the 2027 roster (of 53), starting spots filled (offense + defense), the spots that need a starter, and each position group against a typical 53-man roster. Undoing a cut puts the player back in his spot.
 - **Scenarios** are named, duplicated and autosaved (`data/offseason-scenarios.json` locally, the artifact database on claude.ai).
 
 ## Contracts

@@ -465,3 +465,27 @@ tbody tr:last-child > * { border-bottom: 0; }
 .editor-result { font-size: 13px; color: var(--text); }
 .signing-form { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .signing-form > label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); max-width: 320px; }
+
+/* 2027 depth chart (offseason) */
+.completeness { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.completeness .needs, .completeness .group-table { grid-column: 1 / -1; }
+.needs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.need { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--err-bg); color: var(--err-fg); }
+.need.pending { background: var(--warn-bg); color: var(--warn-fg); }
+.group-table table { font-size: 13px; }
+.group-table th { text-align: center; padding: 6px 4px; }
+.group-table td { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; padding: 6px 4px; }
+.group-table td.short { color: var(--err-fg); background: var(--err-bg); }
+.group-table td.ok { color: var(--ok-fg); }
+.group-table .op-sub { display: inline; font-weight: 400; }
+.od-unit { margin-bottom: 14px; }
+.od-unit-title { margin: 6px 0; font-size: 14px; color: var(--ink); text-transform: uppercase; letter-spacing: 0.04em; }
+.od-table td.od-chips { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-width: 0; }
+.od-table tr.hole > th { box-shadow: inset 3px 0 0 var(--err-fg); color: var(--err-fg); }
+.od-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.od-chip .link { font-weight: 600; text-decoration: none; }
+.od-chip.pending { opacity: 0.55; }
+.od-tag { font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 3px; }
+.od-fa { background: var(--warn-bg); color: var(--warn-fg); }
+.od-new { background: var(--ok-bg); color: var(--ok-fg); }
+.od-resigned { background: var(--info-bg); color: var(--info-fg); }
