@@ -146,16 +146,16 @@ export function rawDepth(baseDepth, scenario) {
 }
 
 // The scenario's depth chart: its own edits if it has any, otherwise the
-// current chart. Players who are gone (cut, walked) are dropped either way.
+// current chart. Only players on the 2027 roster show: cut players and
+// pending free agents (until re-signed or tendered) are left off.
 export function scenarioDepth(baseDepth, scenario, ev) {
   const books = onBooks(ev);
-  const open = undecided(ev);
   const src = scenario.depthChart ?? Object.fromEntries(
     Object.entries(baseDepth).map(([unit, slots]) => [unit, slots.map((s) => ({ slot: s.slot, players: [...s.players] }))]),
   );
   const out = {};
   for (const [unit, slots] of Object.entries(src)) {
-    out[unit] = slots.map((s) => ({ slot: s.slot, players: s.players.filter((id) => books.has(id) || open.has(id)) }));
+    out[unit] = slots.map((s) => ({ slot: s.slot, players: s.players.filter((id) => books.has(id)) }));
   }
   return out;
 }
@@ -177,13 +177,9 @@ export const GROUPS = [
 
 export function completeness(depth, ev, positionOf) {
   const books = onBooks(ev);
-  const open = undecided(ev);
   const starters = [];
   for (const unit of ['offense', 'defense']) {
-    for (const s of depth[unit] ?? []) {
-      const first = s.players.find((id) => books.has(id));
-      starters.push({ unit, slot: s.slot, filled: !!first, pendingOnly: !first && s.players.some((id) => open.has(id)) });
-    }
+    for (const s of depth[unit] ?? []) starters.push({ unit, slot: s.slot, filled: s.players.some((id) => books.has(id)) });
   }
   const groups = GROUPS.map((g) => {
     const count = [...books].filter((id) => g.positions.includes(positionOf(id))).length;

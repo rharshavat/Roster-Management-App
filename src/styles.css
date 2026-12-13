@@ -489,3 +489,7 @@ tbody tr:last-child > * { border-bottom: 0; }
 .od-fa { background: var(--warn-bg); color: var(--warn-fg); }
 .od-new { background: var(--ok-bg); color: var(--ok-fg); }
 .od-resigned { background: var(--info-bg); color: var(--info-fg); }
+.offseason-depth { margin-bottom: 24px; }
+.od-title { font-size: 18px; margin: 0 0 8px; color: var(--ink); text-transform: uppercase; letter-spacing: 0.03em; }
+.depth-table tr.hole > th { box-shadow: inset 3px 0 0 var(--err-fg); color: var(--err-fg); }
+.chip-main:disabled { opacity: 1; cursor: default; }

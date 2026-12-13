@@ -18,12 +18,6 @@ export default function DepthChart({ roster, grades, onChange, onSelect }) {
     onChange(byId[pid].status === 'active' ? next : setStatus(next, pid, 'active'));
   }
   const movePlayer = (pid, status) => onChange(setStatus(roster, pid, status));
-  function move(unit, idx, from, to) {
-    const players = [...roster.depthChart[unit][idx].players];
-    if (to < 0 || to >= players.length) return;
-    [players[from], players[to]] = [players[to], players[from]];
-    updateSlot(unit, idx, players);
-  }
 
   const ps = roster.players.filter((p) => p.status === 'practice_squad');
   const reserves = roster.players.filter((p) => RESERVE_STATUSES.includes(p.status));
@@ -41,48 +35,11 @@ export default function DepthChart({ roster, grades, onChange, onSelect }) {
         </button>
       </div>
 
-      {UNITS.map(({ key, label }) => (
-        <section key={key} className="unit">
-          <h2>{label} {key !== 'specialTeams' && roster.schemes?.[key] && <small>{roster.schemes[key]}</small>}</h2>
-          <div className="table-wrap">
-            <table className="depth-table">
-              <thead><tr><th>Pos</th><th>Starter</th><th>2nd</th><th>3rd</th>{editing && <th />}</tr></thead>
-              <tbody>
-                {roster.depthChart[key].map((slot, idx) => (
-                  <tr key={slot.slot}>
-                    <th scope="row">{slot.slot}</th>
-                    {[0, 1, 2].map((i) => {
-                      const id = slot.players[i];
-                      return (
-                        <td key={i}>
-                          {id && (
-                            <PlayerChip
-                              player={byId[id]} grade={grades[id]} onSelect={onSelect}
-                              controls={editing && (
-                                <span className="chip-controls">
-                                  <button title="Move up the depth chart" disabled={i === 0} onClick={() => move(key, idx, i, i - 1)}>◀</button>
-                                  <button title="Move down the depth chart" disabled={i === slot.players.length - 1} onClick={() => move(key, idx, i, i + 1)}>▶</button>
-                                  <button title="Remove from this slot" onClick={() => updateSlot(key, idx, slot.players.filter((p) => p !== id))}>✕</button>
-                                </span>
-                              )}
-                            />
-                          )}
-                        </td>
-                      );
-                    })}
-                    {editing && (
-                      <td>
-                        <AddToSlot roster={roster} exclude={slot.players} onAdd={(pid) => addToSlot(key, idx, pid)} />
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {slotOverflow(roster.depthChart[key]) && <p className="hint">Some slots have more than three players; open a player to see their full depth position.</p>}
-        </section>
-      ))}
+      <DepthTables
+        depthChart={roster.depthChart} schemes={roster.schemes} byId={byId} grades={grades} editing={editing} onSelect={onSelect}
+        onSlot={updateSlot}
+        renderAdd={(unit, idx, slot) => <AddToSlot roster={roster} exclude={slot.players} onAdd={(pid) => addToSlot(unit, idx, pid)} />}
+      />
 
       {offChart.length > 0 && (
         <section className="unit">
@@ -112,13 +69,68 @@ export default function DepthChart({ roster, grades, onChange, onSelect }) {
 
 function slotOverflow(slots) { return slots.some((s) => s.players.length > 3); }
 
-function PlayerChip({ player, grade: h = {}, onSelect, controls }) {
+// The offense / defense / special-teams tables, shared by the main depth
+// chart and the 2027 offseason chart. `onSlot(unit, idx, players)` saves a
+// reordered or trimmed slot; `renderAdd(unit, idx, slot)` draws the add control.
+export function DepthTables({ depthChart, schemes, byId, grades, editing, onSelect, onSlot, renderAdd }) {
+  function move(unit, idx, from, to) {
+    const players = [...depthChart[unit][idx].players];
+    if (to < 0 || to >= players.length) return;
+    [players[from], players[to]] = [players[to], players[from]];
+    onSlot(unit, idx, players);
+  }
+  return UNITS.map(({ key, label }) => (
+    <section key={key} className="unit">
+      <h2>{label} {key !== 'specialTeams' && schemes?.[key] && <small>{schemes[key]}</small>}</h2>
+      <div className="table-wrap">
+        <table className="depth-table">
+          <thead><tr><th>Pos</th><th>Starter</th><th>2nd</th><th>3rd</th>{editing && <th />}</tr></thead>
+          <tbody>
+            {(depthChart[key] ?? []).map((slot, idx) => (
+              <tr key={slot.slot} className={!slot.players.length && key !== 'specialTeams' ? 'hole' : ''}>
+                <th scope="row">{slot.slot}</th>
+                {[0, 1, 2].map((i) => {
+                  const id = slot.players[i];
+                  return (
+                    <td key={i}>
+                      {!id && i === 0 && <span className="need">Empty</span>}
+                      {id && (
+                        <PlayerChip
+                          player={byId[id]} grade={grades[id]} onSelect={onSelect}
+                          controls={editing && (
+                            <span className="chip-controls">
+                              <button title="Move up the depth chart" disabled={i === 0} onClick={() => move(key, idx, i, i - 1)}>◀</button>
+                              <button title="Move down the depth chart" disabled={i === slot.players.length - 1} onClick={() => move(key, idx, i, i + 1)}>▶</button>
+                              <button title="Remove from this slot" onClick={() => onSlot(key, idx, slot.players.filter((p) => p !== id))}>✕</button>
+                            </span>
+                          )}
+                        />
+                      )}
+                    </td>
+                  );
+                })}
+                {editing && <td>{renderAdd(key, idx, slot)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {slotOverflow(depthChart[key] ?? []) && <p className="hint">Some slots have more than three players; open a player to see their full depth position.</p>}
+    </section>
+  ));
+}
+
+// `player.badge` adds a small label (e.g. "Re-signed", "New signing");
+// players not on the roster (new signings) aren't clickable.
+export function PlayerChip({ player, grade: h = {}, onSelect, controls }) {
   if (!player) return null;
+  const clickable = !player.external;
   return (
     <div className={`chip tag-${player.tag ?? 'none'}`}>
-      <button className="chip-main" onClick={() => onSelect(player.id)} title={[TAGS[player.tag], describeAcquisition(player.acquisition)].filter(Boolean).join(' · ')}>
+      <button className="chip-main" onClick={() => clickable && onSelect(player.id)} disabled={!clickable} title={[TAGS[player.tag], describeAcquisition(player.acquisition)].filter(Boolean).join(' · ')}>
         <span className="jersey">{player.jersey}</span>
         <span className="name">{player.name}</span>
+        {player.badge && <span className={`od-tag od-${player.badgeKind ?? 'new'}`}>{player.badge}</span>}
         {player.acquisition && <span className="acq">{player.acquisition}</span>}
         {player.availability && <span className={`avail avail-${player.availability}`} title={AVAILABILITY[player.availability]}>{player.availability}</span>}
         <Grade value={h.grade} rank={h.rank} of={h.of} title={h.label} mode={h.mode} snaps={h.snaps ?? null} />
@@ -144,7 +156,7 @@ function AddToSlot({ roster, exclude, onAdd }) {
   );
 }
 
-function GroupedList({ players, grades, onSelect, onMove, groupBy = 'position' }) {
+export function GroupedList({ players, grades, onSelect, onMove, groupBy = 'position' }) {
   if (!players.length) return <p className="hint">None.</p>;
   const groups = {};
   for (const p of players) (groups[groupBy === 'status' ? p.status.replace('_', ' ') : p.position] ??= []).push(p);
@@ -180,7 +192,7 @@ function GroupedList({ players, grades, onSelect, onMove, groupBy = 'position' }
   );
 }
 
-function Legend() {
+export function Legend() {
   return (
     <div className="legend">
       <span className="chip-swatch tag-none">Returning</span>

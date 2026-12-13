@@ -1,29 +1,37 @@
 import { useState } from 'react';
-import Grade from './Grade.jsx';
-import { GROUPS, completeness, onBooks, rawDepth, scenarioDepth, undecided } from '../offseason.js';
+import { DepthTables, GroupedList, Legend } from './DepthChart.jsx';
+import { GROUPS, completeness, onBooks, rawDepth, scenarioDepth } from '../offseason.js';
+import { POSITIONS } from '../lib.js';
 
-const UNITS = [['offense', 'Offense'], ['defense', 'Defense'], ['specialTeams', 'Special teams']];
+const ST_SLOT = /^(PT|PK|LS|H|KO|PR|KR)$/;
 
-// The scenario's 2027 depth chart and how complete the roster is.
+// The scenario's 2027 depth chart, built like the main depth chart, plus
+// how complete the 2027 roster is. Only players on the 2027 roster appear.
 export default function OffseasonDepth({ roster, scenario, ev, grades, onSelect, updateScenario }) {
   const [editing, setEditing] = useState(false);
-  const byId = Object.fromEntries(roster.players.map((p) => [p.id, p]));
-  const signingById = Object.fromEntries(ev.signed.map((s) => [s.playerId ?? s.id, s]));
-  const positionOf = (id) => byId[id]?.position ?? signingById[id]?.position ?? '';
-  const nameOf = (id) => byId[id]?.name ?? signingById[id]?.name ?? id;
   const books = onBooks(ev);
-  const open = undecided(ev);
   const resigned = new Set(ev.pending.filter((p) => p.move?.type === 'resign' || p.move?.type === 'tender').map((p) => p.id));
+
+  // Roster players plus new signings who aren't on the roster yet.
+  const byId = {};
+  for (const p of roster.players) {
+    byId[p.id] = resigned.has(p.id) ? { ...p, availability: null, badge: 'Re-signed', badgeKind: 'resigned' } : { ...p, availability: null };
+  }
+  for (const s of ev.signed) {
+    const id = s.playerId ?? s.id;
+    byId[id] = { ...(byId[id] ?? { id, name: s.name, position: s.position, jersey: '', external: true }), tag: 'new', badge: 'New signing', badgeKind: 'new' };
+  }
+  const positionOf = (id) => byId[id]?.position ?? '';
+
   const depth = scenarioDepth(roster.depthChart, scenario, ev);
   const done = completeness(depth, ev, positionOf);
 
-  // Editing writes the scenario's own copy of the chart. Players hidden
-  // right now (cut, walked) stay in it after the visible ones, so undoing
-  // that move brings them back.
+  // Edits write the scenario's own copy of the chart. Players hidden right
+  // now (cut, or a free agent not re-signed) keep their place in it, so
+  // undoing that move brings them back to their spot.
   const setSlot = (unit, idx, visible) => updateScenario((s) => {
     const raw = rawDepth(roster.depthChart, s);
     const shown = new Set(depth[unit][idx].players);
-    // Hidden players keep their place; the visible places take the new order.
     const merged = [];
     let next = 0;
     for (const id of raw[unit][idx].players) {
@@ -33,22 +41,35 @@ export default function OffseasonDepth({ roster, scenario, ev, grades, onSelect,
     while (next < visible.length) merged.push(visible[next++]);
     return { ...s, depthChart: { ...raw, [unit]: raw[unit].map((x, i) => (i === idx ? { ...x, players: merged } : x)) } };
   });
-  const move = (unit, idx, from, to) => {
-    const players = [...depth[unit][idx].players];
-    if (to < 0 || to >= players.length) return;
-    [players[from], players[to]] = [players[to], players[from]];
-    setSlot(unit, idx, players);
-  };
 
   const groupOf = (pos) => GROUPS.find((g) => g.positions.includes(pos))?.key;
-  const addOptions = (slotPlayers, slotGroup) => [...books, ...open]
-    .filter((id) => !slotPlayers.includes(id))
-    .sort((a, b) => ((groupOf(positionOf(b)) === slotGroup) - (groupOf(positionOf(a)) === slotGroup)) || nameOf(a).localeCompare(nameOf(b)));
+  const renderAdd = (unit, idx, slot) => {
+    const slotGroup = groupOf(positionOf(depth[unit][idx].players[0]) || '');
+    const options = [...books]
+      .filter((id) => byId[id] && !slot.players.includes(id))
+      .sort((a, b) => ((groupOf(positionOf(b)) === slotGroup) - (groupOf(positionOf(a)) === slotGroup)) || byId[a].name.localeCompare(byId[b].name));
+    return (
+      <select aria-label={`Add player at ${slot.slot}`} value="" onChange={(e) => e.target.value && setSlot(unit, idx, [...slot.players, e.target.value])}>
+        <option value="">+ Add…</option>
+        {options.map((id) => <option key={id} value={id}>{positionOf(id)} {byId[id].name}{byId[id].badge ? ` (${byId[id].badge.toLowerCase()})` : ''}</option>)}
+      </select>
+    );
+  };
+
+  // On the 2027 roster but not in an offense/defense spot (specialists count
+  // when they're in their special-teams spot).
+  const placed = new Set();
+  for (const [unit, slots] of Object.entries(depth)) {
+    for (const s of slots) for (const id of s.players) {
+      if (unit !== 'specialTeams' || (ST_SLOT.test(s.slot) && ['P', 'K', 'LS'].includes(positionOf(id)))) placed.add(id);
+    }
+  }
+  const unplaced = [...books].filter((id) => byId[id] && !placed.has(id)).map((id) => byId[id])
+    .sort((a, b) => POSITIONS.indexOf(a.position) - POSITIONS.indexOf(b.position));
 
   return (
-    <section className="unit">
-      <h2>2027 depth chart <small>{done.startersFilled}/{done.startersTotal} starters</small></h2>
-
+    <div className="offseason-depth">
+      <h2 className="od-title">2027 depth chart</h2>
       <div className="completeness">
         <div className={`cap-tile ${done.rosterCount < 53 ? 'neg' : 'pos'}`}>
           <span className="cap-value">{done.rosterCount}/53</span>
@@ -61,11 +82,7 @@ export default function OffseasonDepth({ roster, scenario, ev, grades, onSelect,
         {done.emptyStarters.length > 0 && (
           <div className="needs">
             <span className="cap-label">Needs a starter:</span>
-            {done.emptyStarters.map((s) => (
-              <span key={`${s.unit}-${s.slot}`} className={`need ${s.pendingOnly ? 'pending' : ''}`} title={s.pendingOnly ? 'Only an undecided free agent here' : 'Nobody under contract'}>
-                {s.slot}{s.pendingOnly ? ' (FA?)' : ''}
-              </span>
-            ))}
+            {done.emptyStarters.map((s) => <span key={`${s.unit}-${s.slot}`} className="need">{s.slot}</span>)}
           </div>
         )}
         <div className="table-wrap group-table">
@@ -79,64 +96,23 @@ export default function OffseasonDepth({ roster, scenario, ev, grades, onSelect,
       </div>
 
       <div className="toolbar">
-        <p className="hint" style={{ margin: 0 }}>
-          Starts from today’s depth chart. Cut players and free agents you let walk drop off; undecided free agents show dimmed with <b>FA?</b>. Place new signings with Edit.
-        </p>
+        <Legend />
         <div className="scenario-actions">
           {scenario.depthChart && <button onClick={() => updateScenario((s) => { const { depthChart, ...rest } = s; return rest; })}>Reset to today’s chart</button>}
           <button onClick={() => setEditing((e) => !e)} aria-pressed={editing}>{editing ? 'Done editing' : 'Edit depth chart'}</button>
         </div>
       </div>
 
-      {UNITS.map(([unit, label]) => (
-        <div key={unit} className="od-unit">
-          <h3 className="od-unit-title">{label}</h3>
-          <div className="table-wrap">
-            <table className="depth-table od-table">
-              <tbody>
-                {(depth[unit] ?? []).map((slot, idx) => {
-                  const slotGroup = groupOf(positionOf(slot.players[0]) || '');
-                  const starter = slot.players.find((id) => books.has(id));
-                  return (
-                    <tr key={slot.slot} className={!starter && unit !== 'specialTeams' ? 'hole' : ''}>
-                      <th scope="row">{slot.slot}</th>
-                      <td className="od-chips">
-                        {slot.players.length === 0 && <span className="need">Empty</span>}
-                        {slot.players.map((id, i) => {
-                          const g = grades[id] ?? {};
-                          const tag = open.has(id) ? 'FA?' : signingById[id] ? 'New' : resigned.has(id) ? 'Re-signed' : null;
-                          return (
-                            <span key={id} className={`od-chip ${open.has(id) ? 'pending' : ''}`}>
-                              {byId[id] ? <button className="link" onClick={() => onSelect(id)}>{nameOf(id)}</button> : <span>{nameOf(id)}</span>}
-                              {tag && <span className={`od-tag od-${tag === 'FA?' ? 'fa' : tag === 'New' ? 'new' : 'resigned'}`}>{tag}</span>}
-                              {byId[id] && <Grade value={g.grade} title={g.label} mode={g.mode} />}
-                              {editing && (
-                                <span className="chip-controls">
-                                  <button title="Move up" disabled={i === 0} onClick={() => move(unit, idx, i, i - 1)}>◀</button>
-                                  <button title="Move down" disabled={i === slot.players.length - 1} onClick={() => move(unit, idx, i, i + 1)}>▶</button>
-                                  <button title="Remove from this spot" onClick={() => setSlot(unit, idx, slot.players.filter((x) => x !== id))}>✕</button>
-                                </span>
-                              )}
-                            </span>
-                          );
-                        })}
-                        {editing && (
-                          <select className="move-select" aria-label={`Add a player at ${slot.slot}`} value="" onChange={(e) => e.target.value && setSlot(unit, idx, [...slot.players, e.target.value])}>
-                            <option value="">+ Add…</option>
-                            {addOptions(slot.players, slotGroup).map((id) => (
-                              <option key={id} value={id}>{positionOf(id)} {nameOf(id)}{open.has(id) ? ' (FA?)' : signingById[id] ? ' (new)' : ''}</option>
-                            ))}
-                          </select>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ))}
-    </section>
+      <DepthTables
+        depthChart={depth} schemes={roster.schemes} byId={byId} grades={grades}
+        editing={editing} onSelect={onSelect} onSlot={setSlot} renderAdd={renderAdd}
+      />
+
+      <section className="unit">
+        <h2>On the 2027 roster, not on the depth chart <small>{unplaced.length}</small></h2>
+        <GroupedList players={unplaced} grades={grades} onSelect={onSelect} />
+        <p className="hint">Starts from today’s depth chart. Cut players and pending free agents come off it; re-sign or tender a free agent to bring him back, and place new signings with “Edit depth chart”.</p>
+      </section>
+    </div>
   );
 }
