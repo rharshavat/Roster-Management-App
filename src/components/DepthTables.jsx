@@ -14,6 +14,9 @@ import { PlayerChip } from './PlayerChip.jsx';
 // another spot (press and hold on a phone). `onSlots(changes)` saves one or
 // two spots at once: [{ unit, idx, players }]. `renderAdd(unit, idx, slot)`
 // draws the add control for a spot.
+// Columns shown outside edit mode (edit mode lists every player).
+const DEPTH_LABELS = ['Starter', '2nd', '3rd', '4th'];
+
 const containerId = (unit, idx) => `${unit}|${idx}`;
 const itemId = (unit, idx, pid) => `${unit}|${idx}|${pid}`;
 const parse = (id) => {
@@ -80,7 +83,7 @@ export function DepthTables({ depthChart, schemes, byId, grades, editing, onSele
           <thead>
             {editing
               ? <tr><th>Pos</th><th>Drag to reorder or move (hold on a phone)</th><th /></tr>
-              : <tr><th>Pos</th><th>Starter</th><th>2nd</th><th>3rd</th></tr>}
+              : <tr><th>Pos</th>{DEPTH_LABELS.map((l) => <th key={l}>{l}</th>)}</tr>}
           </thead>
           <tbody>
             {(depthChart[key] ?? []).map((slot, idx) => (
@@ -92,7 +95,7 @@ export function DepthTables({ depthChart, schemes, byId, grades, editing, onSele
                       onRemove={(pid) => onSlots([{ unit: key, idx, players: slot.players.filter((p) => p !== pid) }])} />
                     <td className="add-cell">{renderAdd(key, idx, slot)}</td>
                   </>
-                ) : [0, 1, 2].map((i) => {
+                ) : DEPTH_LABELS.map((_, i) => {
                   const id = slot.players[i];
                   return (
                     <td key={i}>
@@ -106,8 +109,8 @@ export function DepthTables({ depthChart, schemes, byId, grades, editing, onSele
           </tbody>
         </table>
       </div>
-      {!editing && (depthChart[key] ?? []).some((s) => s.players.length > 3) && (
-        <p className="hint">Some spots have more than three players; open a player, or Edit, to see them all.</p>
+      {!editing && (depthChart[key] ?? []).some((s) => s.players.length > DEPTH_LABELS.length) && (
+        <p className="hint">Some spots have more than four players; open Edit to see them all.</p>
       )}
     </section>
   ));
