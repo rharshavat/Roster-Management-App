@@ -21,6 +21,7 @@ Needs Node 22+.
 npm install
 cp .env.example .env    # add your PFF Pro API key (PFF_API_KEY)
 npm run sync:pff        # pull PFF data into data/pff-cache/
+npm run refresh         # everything: PFF reports, careers, contracts, market, prospects, free-agent and prospect careers, then rebuild
 npm run dev             # app on http://localhost:5173, API on :3001
 ```
 
