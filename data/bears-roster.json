@@ -1224,6 +1224,19 @@
       "marker": null,
       "pffId": null,
       "notes": ""
+    },
+    {
+      "id": "rivaldo-fairweather",
+      "name": "Rivaldo Fairweather",
+      "jersey": "",
+      "position": "TE",
+      "status": "practice_squad",
+      "acquisition": "P/Ari",
+      "tag": "new",
+      "availability": null,
+      "marker": null,
+      "pffId": 123625,
+      "notes": "Signed to the practice squad 12/14/26 (reported by Matt Zenitz, CBS Sports). Second-year TE from Auburn; was on Arizona's practice squad, led the NFL with 13 preseason catches; spent most of 2025 on Dallas's practice squad."
     }
   ],
   "depthChart": {
