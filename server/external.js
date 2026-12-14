@@ -10,6 +10,7 @@ import { CAREER_KEYS } from '../src/careerColumns.js';
 const DIR = path.join(CACHE_DIR, 'ext-career');
 const POS = { ED: 'DE', DI: 'DT', HB: 'RB', T: 'OT', G: 'OG' };
 const KEEP = new Set(CAREER_KEYS);
+const STALE_MS = 6 * 24 * 60 * 60 * 1000;
 
 function trim(c) {
   return {
@@ -30,7 +31,16 @@ export function externalPlayers(market) {
 
 export async function syncExternalCareers(market, { force = false, log = console.log, ids = null } = {}) {
   await mkdir(DIR, { recursive: true });
-  const have = new Set(force ? [] : (await readdir(DIR)).map((f) => f.replace(/\.json$/, '')));
+  // Cached careers count as current for 6 days (a week of games later, fetch again).
+  const have = new Set();
+  if (!force) {
+    for (const f of await readdir(DIR)) {
+      try {
+        const c = JSON.parse(await readFile(path.join(DIR, f), 'utf8'));
+        if (Date.now() - Date.parse(c.fetchedAt) < STALE_MS) have.add(f.replace(/\.json$/, ''));
+      } catch {}
+    }
+  }
   const todo = externalPlayers(market).filter((p) => !have.has(p.id) && (!ids || ids.includes(p.id)));
   log(`External careers: ${todo.length} to fetch (${have.size} cached).`);
   let done = 0;
