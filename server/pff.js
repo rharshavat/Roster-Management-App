@@ -273,3 +273,47 @@ export async function loadPlayerReports(roster, playerId) {
   }
   return { pffId, reports };
 }
+
+// The same report as CSV (?export=true): far smaller than the JSON, for
+// leaderboards so large the connection drops mid-download. Numeric cells
+// become numbers; empty cells become null.
+export async function pffCsv(pathname, params = {}, attempts = 3) {
+  const url = new URL(pathname, BASE);
+  for (const [k, v] of Object.entries({ ...params, export: 'true' })) if (v != null) url.searchParams.set(k, v);
+  let text;
+  for (let i = 1; ; i++) {
+    try {
+      const res = await fetch(url, { headers: { Authorization: authHeader(), Accept: 'text/csv' } });
+      text = await res.text();
+      if (!res.ok) throw new Error(`PFF ${res.status} on ${url.pathname}`);
+      break;
+    } catch (e) {
+      if (i >= attempts) throw e;
+      await sleep(2000 * i);
+    }
+  }
+  const rows = parseCsv(text);
+  const head = rows.shift() ?? [];
+  return rows.filter((r) => r.length > 1).map((r) => Object.fromEntries(head.map((h, j) => {
+    const v = r[j] ?? '';
+    return [h, v === '' ? null : (/^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v)];
+  })));
+}
+
+function parseCsv(text) {
+  const out = []; let row = []; let cell = ''; let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); out.push(row); row = []; cell = '';
+    } else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); out.push(row); }
+  return out;
+}

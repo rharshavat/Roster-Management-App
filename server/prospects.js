@@ -6,7 +6,7 @@
 // data/pff-cache/bigboard-2027.json: { source, published, players: [{ rank, name, position, school }] }.
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { normalizeName, pffGet } from './pff.js';
+import { normalizeName, pffCsv, pffGet } from './pff.js';
 import { CACHE_DIR } from './store.js';
 
 const OUT = path.join(CACHE_DIR, 'prospects-2027.json');
@@ -35,8 +35,24 @@ async function facet(report, season, log) {
   const file = path.join(CACHE_DIR, `ncaa-${report.replace('/', '-')}-${season}.json`);
   try { return JSON.parse(await readFile(file, 'utf8')); } catch {}
   log(`Fetching NCAA ${report} ${season}…`);
-  const data = await pffGet(`/v1/facet/${report}`, { league: 'ncaa', season }, 3);
-  const rows = Object.values(data).find(Array.isArray) ?? [];
+  let rows;
+  try {
+    const data = await pffGet(`/v1/facet/${report}`, { league: 'ncaa', season }, 3);
+    rows = Object.values(data).find(Array.isArray) ?? [];
+  } catch (e) {
+    log(`  JSON download failed (${e.message}); trying the CSV export…`);
+    rows = await pffCsv(`/v1/facet/${report}`, { league: 'ncaa', season });
+    // The CSV has no eligible_season: take it from the earlier season's
+    // reports (players new this season stay unknown and are left out).
+    const known = new Map();
+    for (const f of ['offense-summary', 'defense-summary']) {
+      try {
+        for (const r of JSON.parse(await readFile(path.join(CACHE_DIR, `ncaa-${f}-${season - 1}.json`), 'utf8'))) if (r.eligible) known.set(r.id, r.eligible);
+      } catch {}
+    }
+    for (const r of rows) if (r.eligible_season == null) r.eligible_season = known.get(r.player_id) ?? null;
+  }
+  if (!rows.length) throw new Error(`PFF returned no rows for NCAA ${report} ${season}`);
   // Keep only what we use: the raw files are large.
   const slim = rows.map((r) => ({
     id: r.player_id, name: r.player, position: r.position, team: r.team_name, eligible: r.eligible_season,
