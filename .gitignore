@@ -3,3 +3,4 @@ dist/
 data/pff-cache/
 .env
 *.log
+db-upload/
