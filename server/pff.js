@@ -30,9 +30,19 @@ export async function pffGet(pathname, params = {}, attempts = 4) {
   for (const [k, v] of Object.entries(params)) if (v != null) url.searchParams.set(k, v);
   let res;
   let rateLimited = 0;
+  let lastBody = '';
   for (let i = 1; ; ) {
     if (pausedUntil > Date.now()) await sleep(pausedUntil - Date.now());
-    res = await fetch(url, { headers: { Authorization: authHeader(), Accept: 'application/json' } });
+    let body;
+    try {
+      res = await fetch(url, { headers: { Authorization: authHeader(), Accept: 'application/json' } });
+      if (res.status !== 429 || rateLimited >= 10) body = await res.text();
+    } catch (e) {
+      // Dropped connections ("terminated", resets) on large reports: retry.
+      if (i >= attempts) throw new Error(`PFF request failed on ${url.pathname}: ${e.message}`);
+      await sleep(1000 * 2 ** i++);
+      continue;
+    }
     if (res.status === 429 && rateLimited++ < 10) {
       const wait = Math.min(Number(res.headers.get('retry-after')) || 20, 90) * 1000;
       pausedUntil = Math.max(pausedUntil, Date.now() + wait);
@@ -40,11 +50,10 @@ export async function pffGet(pathname, params = {}, attempts = 4) {
       continue;
     }
     // Reports are slow upstream; transient 5xx are worth a retry.
-    if (![500, 502, 503, 504].includes(res.status) || i >= attempts) break;
-    await res.arrayBuffer();
+    if (![500, 502, 503, 504].includes(res.status) || i >= attempts) { lastBody = body; break; }
     await sleep(1000 * 2 ** i++);
   }
-  const body = await res.text();
+  const body = lastBody;
   if (!res.ok) {
     let msg = body.slice(0, 300);
     try { msg = JSON.parse(body).error?.message ?? msg; } catch {}
