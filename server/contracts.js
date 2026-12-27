@@ -68,7 +68,9 @@ export async function syncContracts(roster, { log = console.log } = {}) {
       const last = rest.join(' ');
       for (const [key, idx] of byName) {
         const [f, ...l] = key.split(' ');
-        if (l.join(' ') === last && f[0] === first[0] && (f.startsWith(first) || first.startsWith(f))) {
+        // Initials ("C.J." for Chauncey) match any first name with that first letter.
+        const initials = first.length <= 2;
+        if (l.join(' ') === last && f[0] === first[0] && (initials || f.startsWith(first) || first.startsWith(f))) {
           rows = rows.concat(idx.filter((i) => family(col('position').get(i)) === family(p.position)));
         }
       }
