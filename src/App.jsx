@@ -153,6 +153,18 @@ export default function App() {
 
   useEffect(() => { load().catch((e) => setMessage({ type: 'error', text: e.message })); }, [load]);
 
+  // Reload: save any pending edit, then reload the page so the latest
+  // published version (new PFF data) and saved roster come in.
+  const [reloading, setReloading] = useState(false);
+  async function reloadAll() {
+    setReloading(true);
+    try { await flush(); } catch {}
+    try { window.location.reload(); } catch {
+      await load().catch((e) => setMessage({ type: 'error', text: e.message }));
+      setReloading(false);
+    }
+  }
+
   const grades = useMemo(() => {
     const out = {};
     for (const p of roster?.players ?? []) {
@@ -227,6 +239,7 @@ export default function App() {
           <span className={`save-state save-${saveState}`} role="status" title={saveError || undefined}>{saveLabel}</span>
           {saveState === 'error' && <button onClick={flush}>Retry</button>}
           <button onClick={undo} disabled={!undoStack.length} title="Undo the last change">Undo</button>
+          <button onClick={reloadAll} disabled={reloading || saveState === 'saving'} title="Reload the page to get the latest data">{reloading ? 'Reloading…' : 'Reload'}</button>
           {api.canSync && <button onClick={syncPff} disabled={!!busy}>{busy === 'sync' ? 'Syncing…' : 'Sync PFF'}</button>}
         </div>
       </header>
