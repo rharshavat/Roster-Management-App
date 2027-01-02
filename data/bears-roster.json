@@ -242,7 +242,7 @@
       "name": "Sam Roush",
       "jersey": "87",
       "position": "TE",
-      "status": "active",
+      "status": "injured_reserve",
       "acquisition": "26/3",
       "tag": "draft",
       "availability": null,
@@ -320,7 +320,7 @@
       "name": "Kyle Monangai",
       "jersey": "25",
       "position": "RB",
-      "status": "active",
+      "status": "injured_reserve",
       "acquisition": "25/7",
       "tag": null,
       "availability": null,
@@ -423,7 +423,7 @@
       "id": "james-lynch",
       "name": "James Lynch",
       "jersey": "97",
-      "position": "DT",
+      "position": "ED",
       "status": "active",
       "acquisition": "U/Ten",
       "tag": "new",
@@ -645,7 +645,7 @@
       "name": "Kyler Gordon",
       "jersey": "6",
       "position": "CB",
-      "status": "active",
+      "status": "injured_reserve",
       "acquisition": "22/2",
       "tag": null,
       "availability": "O",
@@ -661,7 +661,7 @@
       "status": "active",
       "acquisition": "T/Atl",
       "tag": "new",
-      "availability": "O",
+      "availability": null,
       "marker": null,
       "pffId": null,
       "notes": ""
@@ -791,7 +791,7 @@
       "status": "active",
       "acquisition": "U/Ind",
       "tag": "new",
-      "availability": "IA",
+      "availability": null,
       "marker": null,
       "pffId": null,
       "notes": ""
@@ -827,7 +827,7 @@
       "name": "Buddy Johnson",
       "jersey": "47",
       "position": "LB",
-      "status": "active",
+      "status": "injured_reserve",
       "acquisition": "SF26",
       "tag": "new",
       "availability": "O",
@@ -892,7 +892,7 @@
       "name": "Zavier Scott",
       "jersey": "30",
       "position": "RB",
-      "status": "injured_reserve",
+      "status": "active",
       "acquisition": null,
       "tag": "new",
       "availability": "IR",
@@ -944,7 +944,7 @@
       "name": "Coby Bryant",
       "jersey": "2",
       "position": "S",
-      "status": "injured_reserve",
+      "status": "active",
       "acquisition": null,
       "tag": "new",
       "availability": "IR",
@@ -1324,7 +1324,6 @@
         "slot": "TE",
         "players": [
           "colston-loveland",
-          "sam-roush",
           "qadir-ismail",
           "hayden-large"
         ]
@@ -1341,7 +1340,6 @@
         "slot": "RB",
         "players": [
           "dandre-swift",
-          "kyle-monangai",
           "roschon-johnson",
           "salvon-ahmed"
         ]
@@ -1352,6 +1350,7 @@
         "slot": "LDE",
         "players": [
           "austin-booker",
+          "james-lynch",
           "shemar-turner"
         ]
       },
@@ -1367,7 +1366,6 @@
         "slot": "RDT",
         "players": [
           "jeffery-simmons",
-          "james-lynch",
           "jayden-loving"
         ]
       },
@@ -1390,8 +1388,7 @@
         "slot": "MLB",
         "players": [
           "dmarco-jackson",
-          "jack-sanborn",
-          "buddy-johnson"
+          "jack-sanborn"
         ]
       },
       {
@@ -1424,7 +1421,6 @@
       {
         "slot": "NB",
         "players": [
-          "kyler-gordon",
           "clark-phillips-iii"
         ]
       }
