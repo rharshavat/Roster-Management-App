@@ -6,8 +6,9 @@
 // pending free agent we take the closest comparables at the same PFF
 // position by grade, snaps and age, and estimate the deal from their
 // median share of the cap, years and guaranteed share.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { NFL_REG_WEEKS } from './career.js';
 import { normalizeName, pffGet, readCache } from './pff.js';
 import { contractsTable } from './contracts.js';
 import { CACHE_DIR } from './store.js';
@@ -15,6 +16,9 @@ import { CACHE_DIR } from './store.js';
 const OUT = path.join(CACHE_DIR, 'market.json');
 const SIGNING_YEARS = [2024, 2025, 2026];
 const FACETS = { defense: ['defense/summary', 'grades_defense', 'snap_counts_defense'], offense: ['offense/summary', 'grades_offense', 'snap_counts_total'] };
+const CURRENT_SEASON = 2026;
+// Standings: regular-season weeks only (the unfiltered record counts preseason).
+const STANDINGS_WEEKS = Array.from({ length: 18 }, (_, i) => i + 1).join(',');
 const MAX_COMPS = 8;
 // League minimum salary (rookie level) by signing year. Deals below it are
 // practice-squad or futures contracts, not real free-agent market prices.
@@ -32,12 +36,17 @@ const PFF_POS = {
 };
 
 async function seasonGrades(season, log) {
-  const cache = path.join(CACHE_DIR, `facet-v2-${season}.json`);
-  try { return JSON.parse(await readFile(cache, 'utf8')); } catch { /* fetch */ }
+  // v3: regular season + playoffs only. Without a week filter PFF adds preseason.
+  const cache = path.join(CACHE_DIR, `facet-v3-${season}.json`);
+  try {
+    // Finished seasons never change; the current one is refetched daily.
+    const fresh = season < CURRENT_SEASON || Date.now() - (await stat(cache)).mtimeMs < 12 * 60 * 60 * 1000;
+    if (fresh) return JSON.parse(await readFile(cache, 'utf8'));
+  } catch { /* fetch */ }
   const out = [];
   for (const [unit, [report, gradeKey, snapKey]] of Object.entries(FACETS)) {
     log(`Fetching PFF ${unit} leaderboard for ${season}…`);
-    const data = await pffGet(`/v1/facet/${report}`, { league: 'nfl', season }, 3);
+    const data = await pffGet(`/v1/facet/${report}`, { league: 'nfl', season, week: NFL_REG_WEEKS }, 3);
     for (const r of Object.values(data)[0] ?? []) {
       if (r[gradeKey] == null) continue;
       out.push({ pffId: r.player_id, name: r.player, position: r.position, grade: r[gradeKey], snaps: r[snapKey] ?? null, team: r.team_name });
@@ -167,7 +176,7 @@ function rookieScale(table, growth) {
 // results and compensatory picks aren't modeled.
 async function draftOrder(log) {
   log('Fetching NFL standings for the projected draft order…');
-  const data = await pffGet('/v1/teams/overview', { league: 'nfl', season: 2026 }, 3);
+  const data = await pffGet('/v1/teams/overview', { league: 'nfl', season: CURRENT_SEASON, week: STANDINGS_WEEKS }, 3);
   const teams = (Object.values(data)[0] ?? []).map((t) => ({
     abbr: t.abbreviation, name: t.name, wins: t.wins, losses: t.losses, ties: t.ties ?? 0,
     pct: (t.wins + 0.5 * (t.ties ?? 0)) / Math.max(1, t.wins + t.losses + (t.ties ?? 0)),

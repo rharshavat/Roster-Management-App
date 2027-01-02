@@ -11,7 +11,7 @@ const VERSION = 2; // v2: NFL regular/postseason and preseason fetched separatel
 
 // PFF week ids. Unfiltered career rows mix preseason in, so NFL history is
 // fetched twice: regular + postseason, and preseason on its own.
-const NFL_REG_WEEKS = [...Array.from({ length: 18 }, (_, i) => i + 1), 28, 29, 30, 32].join(',');
+export const NFL_REG_WEEKS = [...Array.from({ length: 18 }, (_, i) => i + 1), 28, 29, 30, 32].join(',');
 const NFL_PRE_WEEKS = '-1,-2,-3,-4,-5';
 const PHASES = [
   { league: 'nfl', phase: 'reg', week: NFL_REG_WEEKS },
